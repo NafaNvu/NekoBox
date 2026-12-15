@@ -18,6 +18,8 @@ jobs:
           java-version: 17
 
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools   # default 'tools' package no longer exists
 
       - name: Install NDK and platform
         run: |
@@ -43,3 +45,4 @@ jobs:
         with:
           name: NekoBox-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
