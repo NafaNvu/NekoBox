@@ -1,0 +1,151 @@
+package dev.nekobox.core;
+
+import android.content.Context;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.res.AssetManager;
+import android.content.res.XmlResourceParser;
+import android.os.Build;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.Enumeration;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+
+/** Copies a guest APK into the sandbox and builds the PackageInfo the framework hooks need. */
+public final class GuestInstaller {
+    private static final String ANDROID_NS = "http://schemas.android.com/apk/res/android";
+    private GuestInstaller() {}
+
+    public static GuestApp installFromInstalled(Context c, String pkg) throws Exception {
+        ApplicationInfo ai = c.getPackageManager().getApplicationInfo(pkg, 0);
+        if (ai.splitSourceDirs != null && ai.splitSourceDirs.length > 0) {
+            // Only base.apk is copied; apps that need splits will most likely crash.
+            android.util.Log.w("NEKO", pkg + " uses split APKs; only the base APK is imported");
+        }
+        return installApk(c, new File(ai.sourceDir), false);
+    }
+
+    public static GuestApp installFromFile(Context c, File apk) throws Exception { return installApk(c, apk, false); }
+
+    private static GuestApp installApk(Context c, File src, boolean unused) throws Exception {
+        BoxCore core = BoxCore.get();
+        PackageManager pm = c.getPackageManager();
+        PackageInfo pi = pm.getPackageArchiveInfo(src.getPath(), PackageManager.GET_ACTIVITIES | PackageManager.GET_META_DATA);
+        if (pi == null) throw new IOException("Not a valid APK: " + src);
+        String pkg = pi.packageName;
+        if (pkg.equals(c.getPackageName())) throw new IOException("Cannot clone the host app into itself");
+
+        File dir = core.appDir(pkg);
+        File apk = new File(dir, "base.apk");
+        File lib = new File(dir, "lib");
+        deleteRec(dir);
+        if (!lib.mkdirs() && !lib.isDirectory()) throw new IOException("mkdir " + lib);
+        copy(new FileInputStream(src), new FileOutputStream(apk));
+        apk.setReadOnly(); // Android 14 refuses to load writable dex files.
+        extractLibs(apk, lib);
+
+        pi.applicationInfo.sourceDir = pi.applicationInfo.publicSourceDir = apk.getPath();
+        String label = String.valueOf(pi.applicationInfo.loadLabel(pm));
+        core.registry().put(pkg, label, apk.getPath(), lib.getPath());
+        core.virtualRoot(pkg).mkdirs();
+        return core.registry().get(pkg);
+    }
+
+    public static void uninstall(String pkg) {
+        BoxCore core = BoxCore.get();
+        core.registry().remove(pkg);
+        deleteRec(core.appDir(pkg));
+        deleteRec(core.virtualRoot(pkg)); // wipes the guest's private data and virtual sdcard
+    }
+
+    private static void extractLibs(File apk, File outDir) throws IOException {
+        String[] abis = Build.SUPPORTED_64_BIT_ABIS;
+        try (ZipFile z = new ZipFile(apk)) {
+            for (String abi : abis) {
+                boolean any = false;
+                for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) {
+                    ZipEntry ze = e.nextElement();
+                    String n = ze.getName();
+                    if (!n.startsWith("lib/" + abi + "/") || !n.endsWith(".so")) continue;
+                    any = true;
+                    copy(z.getInputStream(ze), new FileOutputStream(new File(outDir, n.substring(n.lastIndexOf('/') + 1))));
+                }
+                if (any) return; // first ABI that has libs wins
+            }
+        }
+    }
+
+    /** ApplicationInfo/ActivityInfo of the guest, with paths rewritten to the sandbox. */
+    public static PackageInfo packageInfo(Context c, GuestApp app, int flags) {
+        PackageInfo pi = c.getPackageManager().getPackageArchiveInfo(app.apk(), flags | PackageManager.GET_ACTIVITIES);
+        if (pi == null) return null;
+        fix(pi.applicationInfo, app);
+        if (pi.activities != null) for (android.content.pm.ActivityInfo a : pi.activities) fix(a.applicationInfo, app);
+        return pi;
+    }
+
+    static void fix(ApplicationInfo ai, GuestApp app) {
+        BoxCore core = BoxCore.get();
+        ai.sourceDir = ai.publicSourceDir = app.apk();
+        ai.nativeLibraryDir = app.libDir();
+        ai.dataDir = new File(core.virtualRoot(app.pkg), "data").getPath();
+        ai.deviceProtectedDataDir = new File(core.virtualRoot(app.pkg), "data_de").getPath();
+        ai.uid = android.os.Process.myUid();
+        ai.processName = core.hostPackage() + ":p" + core.currentSlot();
+        ai.flags &= ~ApplicationInfo.FLAG_EXTERNAL_STORAGE;
+    }
+
+    /** Fully-qualified class name of the MAIN/LAUNCHER activity, or null. */
+    public static String findLauncher(String apk, String pkg) throws Exception {
+        AssetManager am = AssetManager.class.getDeclaredConstructor().newInstance();
+        int cookie = (Integer) AssetManager.class.getMethod("addAssetPath", String.class).invoke(am, apk);
+        try (XmlResourceParser p = am.openXmlResourceParser(cookie, "AndroidManifest.xml")) {
+            String cur = null, alias = null;
+            boolean main = false, launcher = false;
+            for (int ev = p.getEventType(); ev != XmlResourceParser.END_DOCUMENT; ev = p.next()) {
+                if (ev == XmlResourceParser.START_TAG) {
+                    String t = p.getName();
+                    if (t.equals("activity") || t.equals("activity-alias")) {
+                        cur = p.getAttributeValue(ANDROID_NS, t.equals("activity") ? "name" : "targetActivity");
+                        main = launcher = false;
+                    } else if (cur != null && t.equals("action")) {
+                        main |= "android.intent.action.MAIN".equals(p.getAttributeValue(ANDROID_NS, "name"));
+                    } else if (cur != null && t.equals("category")) {
+                        launcher |= "android.intent.category.LAUNCHER".equals(p.getAttributeValue(ANDROID_NS, "name"));
+                    }
+                } else if (ev == XmlResourceParser.END_TAG) {
+                    String t = p.getName();
+                    if ((t.equals("activity") || t.equals("activity-alias")) && cur != null) {
+                        if (main && launcher) return qualify(pkg, cur);
+                        cur = null;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static String qualify(String pkg, String n) {
+        if (n.startsWith(".")) return pkg + n;
+        return n.contains(".") ? n : pkg + "." + n;
+    }
+
+    static void copy(InputStream in, OutputStream out) throws IOException {
+        try (InputStream i = in; OutputStream o = out) {
+            byte[] b = new byte[64 * 1024];
+            for (int n; (n = i.read(b)) > 0; ) o.write(b, 0, n);
+        }
+    }
+
+    static void deleteRec(File f) {
+        File[] kids = f.listFiles();
+        if (kids != null) for (File k : kids) deleteRec(k);
+        f.delete();
+    }
+}

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+
+    <application
+        android:name=".proxy.BoxApplication"
+        android:label="NekoBox"
+        android:icon="@android:drawable/sym_def_app_icon"
+        android:allowBackup="false"
+        android:extractNativeLibs="true"
+        android:largeHeap="true"
+        android:requestLegacyExternalStorage="true"
+        android:theme="@android:style/Theme.Material.Light">
+
+        <activity android:name="dev.nekobox.ui.MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name="dev.nekobox.ui.AddAppActivity" android:exported="false" />
+        <activity android:name="dev.nekobox.ui.StorageSettingsActivity" android:exported="false" />
+        <activity android:name="dev.nekobox.ui.FakeLocationActivity" android:exported="false" />
+        <activity android:name="dev.nekobox.ui.GmsManagerActivity" android:exported="false" />
+        <activity android:name="dev.nekobox.ui.XposedActivity" android:exported="false" />
+
+        <!-- One stand-in activity per guest process slot -->
+        <activity
+            android:name=".proxy.ProxyActivity$P0"
+            android:exported="false"
+            android:process=":p0"
+            android:taskAffinity="dev.nekobox.p0"
+            android:launchMode="standard"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|layoutDirection|fontScale"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity
+            android:name=".proxy.ProxyActivity$P1"
+            android:exported="false"
+            android:process=":p1"
+            android:taskAffinity="dev.nekobox.p1"
+            android:launchMode="standard"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|layoutDirection|fontScale"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity
+            android:name=".proxy.ProxyActivity$P2"
+            android:exported="false"
+            android:process=":p2"
+            android:taskAffinity="dev.nekobox.p2"
+            android:launchMode="standard"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|layoutDirection|fontScale"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity
+            android:name=".proxy.ProxyActivity$P3"
+            android:exported="false"
+            android:process=":p3"
+            android:taskAffinity="dev.nekobox.p3"
+            android:launchMode="standard"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|layoutDirection|fontScale"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity
+            android:name=".proxy.ProxyActivity$P4"
+            android:exported="false"
+            android:process=":p4"
+            android:taskAffinity="dev.nekobox.p4"
+            android:launchMode="standard"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|layoutDirection|fontScale"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    </application>
+</manifest>

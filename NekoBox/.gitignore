@@ -1,0 +1,6 @@
+/native/target
+/app/build
+/app/src/main/jniLibs
+/build
+.gradle
+local.properties

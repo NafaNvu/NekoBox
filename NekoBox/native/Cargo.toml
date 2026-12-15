@@ -1,0 +1,23 @@
+[package]
+name = "bbcore"
+version = "0.1.0"
+edition = "2021"
+description = "Native core of NekoBox: virtual path mapping + PLT/GOT file-IO hooks"
+
+[lib]
+name = "bbcore"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jni = "0.21"
+libc = "0.2"
+log = "0.4"
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = "0.14"
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true

@@ -1,0 +1,58 @@
+package dev.nekobox.hook;
+
+import android.app.ActivityManager;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.os.Build;
+import dev.nekobox.core.Reflect;
+import dev.nekobox.proxy.ProxyActivity;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+
+/**
+ * Wraps IActivityManager (and IActivityTaskManager on API 29+):
+ *  - guest package name -> host package name in every String argument
+ *  - startActivity* for a guest component -> routed through this slot's ProxyActivity
+ */
+public final class ActivityManagerHook {
+    private ActivityManagerHook() {}
+
+    public static void install(String guest, String host, int slot) throws Exception {
+        if (Build.VERSION.SDK_INT >= 26) {
+            hookSingleton(ActivityManager.class, "IActivityManagerSingleton", "android.app.IActivityManager", guest, host, slot);
+        } else {
+            hookSingleton(Reflect.cls("android.app.ActivityManagerNative"), "gDefault", "android.app.IActivityManager", guest, host, slot);
+        }
+        if (Build.VERSION.SDK_INT >= 29) {
+            hookSingleton(Reflect.cls("android.app.ActivityTaskManager"), "IActivityTaskManagerSingleton", "android.app.IActivityTaskManager", guest, host, slot);
+        }
+    }
+
+    private static void hookSingleton(Class<?> owner, String field, String iface, String guest, String host, int slot) throws Exception {
+        Object singleton = Reflect.getStatic(owner, field);
+        Object real = Reflect.call(singleton, "get", new Class<?>[0]); // forces creation
+        Class<?> i = Reflect.cls(iface);
+        Object proxy = Proxy.newProxyInstance(i.getClassLoader(), new Class<?>[]{i}, new H(real, guest, host, slot));
+        Reflect.set(singleton, "mInstance", proxy);
+    }
+
+    private static final class H extends Spoof.H {
+        final String guest, host;
+        final int slot;
+        H(Object real, String guest, String host, int slot) { super(real); this.guest = guest; this.host = host; this.slot = slot; }
+
+        @Override public Object invoke(Object proxy, Method m, Object[] args) throws Throwable {
+            Object[] a = Spoof.pkgArgs(args, guest, host);
+            if (a != null && m.getName().startsWith("startActivit")) {
+                for (int i = 0; i < a.length; i++) {
+                    if (a[i] instanceof Intent) {
+                        Intent it = (Intent) a[i];
+                        ComponentName c = it.getComponent();
+                        if (c != null && guest.equals(c.getPackageName())) a[i] = ProxyActivity.wrap(host, slot, guest, it);
+                    }
+                }
+            }
+            return Spoof.invokeReal(real, m, a);
+        }
+    }
+}

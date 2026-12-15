@@ -1,0 +1,51 @@
+package dev.nekobox.core;
+
+import android.util.Log;
+import dev.nekobox.hook.ActivityManagerHook;
+import dev.nekobox.hook.ActivityThreadHook;
+import dev.nekobox.hook.LocationHook;
+import dev.nekobox.hook.PackageManagerHook;
+import dev.nekobox.nativebridge.NativeCore;
+import dev.nekobox.xposed.XposedLoader;
+import java.io.File;
+import org.json.JSONArray;
+
+/** Runs once, very early, in each stub process (called from BoxApplication.attachBaseContext). */
+public final class GuestRuntime {
+    private static final String TAG = "NEKO.Runtime";
+    private GuestRuntime() {}
+
+    public static void bootstrap(int slot) {
+        BoxCore core = BoxCore.get();
+        core.setSlot(slot);
+        String pkg = core.registry().slotOwner(slot);
+        GuestApp app = pkg == null ? null : core.registry().get(pkg);
+        if (app == null) { Log.w(TAG, "slot " + slot + " has no owner; staying a plain process"); return; }
+
+        Reflect.exemptHiddenApis();
+
+        File vroot = core.virtualRoot(pkg);
+        new File(vroot, "data").mkdirs();
+        new File(vroot, "data_de").mkdirs();
+        new File(vroot, "sdcard").mkdirs();
+
+        try {
+            NativeCore.load();
+            NativeCore.nativeInit(vroot.getPath(), pkg, core.hostPackage(), BoxCore.USER, app.sharedMode());
+            JSONArray allow = app.passthrough();
+            for (int i = 0; i < allow.length(); i++) NativeCore.nativeAddPassthrough(allow.optString(i));
+            Log.i(TAG, "native hooks patched slots: " + NativeCore.nativeEnable());
+        } catch (Throwable t) {
+            Log.e(TAG, "native layer failed; continuing with framework-level redirection only", t);
+        }
+
+        try {
+            ActivityManagerHook.install(pkg, core.hostPackage(), slot);
+            PackageManagerHook.install(core.context(), app, core.hostPackage());
+            LocationHook.install(pkg);
+            ActivityThreadHook.install(core.context(), app, XposedLoader.forApp(core, app));
+        } catch (Throwable t) {
+            Log.e(TAG, "framework hooks failed", t);
+        }
+    }
+}
