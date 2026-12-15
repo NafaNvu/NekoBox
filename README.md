@@ -7,7 +7,7 @@ Ditulis dari analisis `BlackBox64.apk` (manifest, kelas, simbol native). Tidak a
 |---|---|---|
 | `native/` | **Rust** | Pemetaan path (storage virtual vs asli), hook GOT/PLT untuk `open/stat/mkdir/...`, JNI |
 | `app/src/main/java` | **Java** | Hook framework (ActivityManager, PackageManager, ActivityThread), installer, registry, fake location, loader Xposed |
-| `app/src/main/kotlin` | **Kotlin** | UI: daftar app, tambah app, storage, fake location, GMS manager, Xposed |
+| `app/src/main/kotlin` | **Kotlin** | UI bergaya launcher: grid app, tambah app, storage, fake location, microG, Xposed |
 
 ## Cara kerja singkat
 
@@ -59,3 +59,14 @@ Tes Rust (jalan di Linux biasa, tanpa Android): `cd native && cargo test`.
 2. Buka tab **Actions** → workflow **Build APK** (jalan otomatis tiap push, atau tekan *Run workflow*).
 3. Setelah hijau, buka run-nya → **Artifacts** → unduh `NekoBox-debug-apk` → ekstrak → pasang APK-nya.
 4. Kalau merah, buka log langkah yang gagal dan kirim ke saya untuk diperbaiki.
+
+## microG (pengganti Google Play services)
+
+Layar **microG** mengunduh microG dari repo resminya (`microg.org/fdroid/repo`, dicek hash SHA-256) atau memasang dari file APK, lalu memasukkannya ke sandbox. Di dalam sandbox, `getPackageInfo("com.google.android.gms")` mengembalikan microG dengan **tanda tangan Google** yang dibaca dari HP (kalau HP punya Google Play services). Kalau HP tidak punya, aplikasi yang memverifikasi tanda tangan Google akan menolak microG.
+
+**Belum jalan:** service milik guest belum divirtualisasi, jadi aplikasi lain di sandbox belum bisa terhubung ke service microG. Ini pekerjaan berikutnya (ProxyService + routing bind/start).
+
+## Perbaikan terbaru
+* Hidden-API bypass memakai library LSPosed (lebih tahan di Android baru) dan dipanggil di semua proses.
+* Context guest memakai nama paket host sebagai "op package"/AttributionSource, supaya system service tidak menolak (SecurityException "package does not belong to uid").
+* `credentialProtectedDataDir` diisi.

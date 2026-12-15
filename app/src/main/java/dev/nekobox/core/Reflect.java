@@ -10,7 +10,14 @@ public final class Reflect {
     private Reflect() {}
 
     /** "Meta reflection": ask VMRuntime (reached through reflection on reflection) to exempt everything. */
-    public static void exemptHiddenApis() {
+    private static volatile boolean exempted;
+
+    public static synchronized void exemptHiddenApis() {
+        if (exempted) return;
+        exempted = true;
+        try { // robust path (Unsafe based), works on newer Android where meta-reflection is closed
+            if (org.lsposed.hiddenapibypass.HiddenApiBypass.addHiddenApiExemptions("L")) return;
+        } catch (Throwable ignored) {}
         try {
             Method forName = Class.class.getDeclaredMethod("forName", String.class);
             Method getDeclaredMethod = Class.class.getDeclaredMethod("getDeclaredMethod", String.class, Class[].class);

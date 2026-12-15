@@ -32,6 +32,7 @@ android {
 
 dependencies {
     // Hook engine + de.robv.android.xposed API shim. Check Maven Central for the latest 0.x.
+    implementation("org.lsposed.hiddenapibypass:hiddenapibypass:4.3")
     implementation("top.canyie.pine:core:0.3.0")
     implementation("top.canyie.pine:xposed:0.2.0")
 }

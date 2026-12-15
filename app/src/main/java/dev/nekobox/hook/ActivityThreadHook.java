@@ -1,5 +1,6 @@
 package dev.nekobox.hook;
 
+import android.app.Activity;
 import android.app.Application;
 import android.app.Instrumentation;
 import android.content.ComponentName;
@@ -8,8 +9,11 @@ import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Message;
+import android.os.PersistableBundle;
+import android.os.Process;
 import android.util.Log;
 import dev.nekobox.core.GuestApp;
 import dev.nekobox.core.GuestInstaller;
@@ -33,11 +37,7 @@ public final class ActivityThreadHook {
         Object at = Reflect.callStatic(Reflect.cls("android.app.ActivityThread"), "currentActivityThread", new Class<?>[0]);
         Handler h = (Handler) Reflect.get(at, "mH");
         Reflect.set(h, "mCallback", (Handler.Callback) msg -> { onMessage(host, app, msg); return false; });
-        if (xposed != null) {
-            Instrumentation base = (Instrumentation) Reflect.get(at, "mInstrumentation");
-            Reflect.set(at, "mInstrumentation", new BoxInstrumentation(xposed));
-            Log.i(TAG, "instrumentation replaced (was " + base.getClass().getName() + ")");
-        }
+        Reflect.set(at, "mInstrumentation", new BoxInstrumentation(app.pkg, host.getPackageName(), xposed));
     }
 
     private static void onMessage(Context host, GuestApp app, Message msg) {
@@ -87,14 +87,48 @@ public final class ActivityThreadHook {
         return ai;
     }
 
-    /** Lets the Xposed shim see the guest's Application and class loader. */
+    /**
+     * Contexts of the guest carry the guest package name as "op package"/attribution source, and
+     * system services reject a package that does not belong to our uid. Present the host name
+     * to the system instead (getPackageName() for the guest is unchanged).
+     */
+    static void fixContext(Context c, String host) {
+        if (c == null) return;
+        try { Reflect.set(c, "mOpPackageName", host); } catch (Throwable ignored) {}
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                Class<?> b = Class.forName("android.content.AttributionSource$Builder");
+                Object builder = b.getConstructor(int.class).newInstance(Process.myUid());
+                b.getMethod("setPackageName", String.class).invoke(builder, host);
+                Reflect.set(c, "mAttributionSource", b.getMethod("build").invoke(builder));
+            } catch (Throwable t) { Log.w(TAG, "attribution fix failed", t); }
+        }
+    }
+
     private static final class BoxInstrumentation extends Instrumentation {
-        private final XposedLoader xp;
-        BoxInstrumentation(XposedLoader xp) { this.xp = xp; }
+        private final String guest, host;
+        private final XposedLoader xp; // may be null
+
+        BoxInstrumentation(String guest, String host, XposedLoader xp) { this.guest = guest; this.host = host; this.xp = xp; }
 
         @Override public void callApplicationOnCreate(Application app) {
-            try { xp.onPackageLoad(app); } catch (Throwable t) { Log.e(TAG, "xposed load failed", t); }
+            if (guest.equals(app.getPackageName())) {
+                fixContext(app.getBaseContext(), host);
+                if (xp != null) {
+                    try { xp.onPackageLoad(app); } catch (Throwable t) { Log.e(TAG, "xposed load failed", t); }
+                }
+            }
             super.callApplicationOnCreate(app);
+        }
+
+        @Override public void callActivityOnCreate(Activity a, Bundle b) {
+            if (guest.equals(a.getPackageName())) fixContext(a.getBaseContext(), host);
+            super.callActivityOnCreate(a, b);
+        }
+
+        @Override public void callActivityOnCreate(Activity a, Bundle b, PersistableBundle p) {
+            if (guest.equals(a.getPackageName())) fixContext(a.getBaseContext(), host);
+            super.callActivityOnCreate(a, b, p);
         }
     }
 }

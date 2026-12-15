@@ -1,46 +1,75 @@
 package dev.nekobox.ui
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.widget.LinearLayout
-import android.widget.TextView
 import dev.nekobox.core.BoxCore
+import dev.nekobox.core.GoogleSigs
 import dev.nekobox.core.GuestInstaller
+import java.io.File
 
-/** Copies Google Play services / Services Framework / Play Store from the phone into the sandbox. */
+/** microG manager: install microG into the sandbox in place of Google Play services. */
 class GmsManagerActivity : Activity() {
-    private val gms = listOf(
-        "com.google.android.gms" to "Google Play services",
-        "com.google.android.gsf" to "Google Services Framework",
-        "com.android.vending" to "Google Play Store",
-    )
     private lateinit var col: LinearLayout
+    private val pick = 31
+    private var pickPkg: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = "GMS Manager"
+        title = "microG"
         col = page()
     }
 
-    override fun onResume() { super.onResume(); render() }
+    override fun onResume() {
+        super.onResume()
+        GoogleSigs.capture(this) // remember Google's signatures from the phone, if it has them
+        render()
+    }
 
     private fun render() {
         col.removeAllViews()
-        col.label("Sandboxed apps that need Google sign-in, Maps or push use these copies. Each must exist on the phone to be imported.")
-        col.label("Honest caveat: a copied Play services usually cannot register as the system GMS. Expect partial results.")
-        for ((pkg, name) in gms) {
+        col.label("microG (open-source Google services)", 18f, true)
+        col.label("Install these into the sandbox so sandboxed apps can find \"Google Play services\". Downloaded from microg.org and checked against the repo hash.")
+        val sig = GoogleSigs.has(this, "com.google.android.gms")
+        col.label(
+            if (sig) "Signature spoofing: READY (Google's signature was read from this phone)."
+            else "Signature spoofing: NOT READY. This phone has no Google Play services to copy the signature from, so apps that verify Google's signature will refuse microG.",
+        )
+        col.label("Status: microG's background services are not virtualised yet, so sign-in / Maps / push may still not work inside the sandbox.")
+        for ((pkg, name, desc) in MicroG.packages) {
             val inBox = BoxCore.get().registry().get(pkg) != null
-            val onPhone = try { packageManager.getPackageInfo(pkg, 0); true } catch (e: Exception) { false }
             col.label(name, 17f, true)
-            col.label("$pkg\nOn phone: ${if (onPhone) "yes" else "no"}   In sandbox: ${if (inBox) "yes" else "no"}")
-            if (inBox) col.button("Remove from sandbox") { GuestInstaller.uninstall(pkg); render() }
-            else if (onPhone) col.button("Install into sandbox") {
-                toast("Importing...")
-                background({ GuestInstaller.installFromInstalled(this, pkg) }) { err ->
-                    if (err != null) toast("Failed: ${err.message}")
-                    render()
+            col.label("$desc\n$pkg   In sandbox: ${if (inBox) "yes" else "no"}")
+            if (inBox) {
+                col.button("Remove") { GuestInstaller.uninstall(pkg); render() }
+            } else {
+                col.button("Download and install") {
+                    toast("Downloading...")
+                    background({ MicroG.downloadAndInstall(this, pkg) }) { err ->
+                        toast(if (err == null) "Installed $name" else "Failed: ${err.message}")
+                        render()
+                    }
+                }
+                col.button("Install from an APK file...") {
+                    pickPkg = pkg
+                    startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), pick)
                 }
             }
         }
+    }
+
+    @Deprecated("fine for a small host app")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data ?: return
+        if (requestCode != pick || resultCode != RESULT_OK) return
+        background({
+            val tmp = File(cacheDir, "import.apk")
+            contentResolver.openInputStream(uri)!!.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+            val app = GuestInstaller.installFromFile(this, tmp)
+            tmp.delete()
+            if (app.pkg != pickPkg) { GuestInstaller.uninstall(app.pkg); error("That APK is ${app.pkg}, expected $pickPkg") }
+        }) { err -> if (err != null) toast(err.message ?: "Failed"); render() }
     }
 }

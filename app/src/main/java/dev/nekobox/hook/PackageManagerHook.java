@@ -4,13 +4,19 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
+import android.content.pm.Signature;
+import dev.nekobox.core.BoxCore;
+import dev.nekobox.core.GoogleSigs;
 import dev.nekobox.core.GuestApp;
 import dev.nekobox.core.GuestInstaller;
 import dev.nekobox.core.Reflect;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 
-/** Makes the guest's own package visible to itself; everything else is forwarded with host name. */
+/**
+ * Makes the guest's own package visible to itself, shows microG (if installed in the sandbox)
+ * as "com.google.android.gms" with Google's signature, and forwards the rest with the host name.
+ */
 public final class PackageManagerHook {
     private PackageManagerHook() {}
 
@@ -33,6 +39,11 @@ public final class PackageManagerHook {
                     PackageInfo pi = GuestInstaller.packageInfo(host, app, 0);
                     if (pi != null) return n.equals("getPackageInfo") ? pi : pi.applicationInfo;
                 }
+                if ((n.equals("getPackageInfo") || n.equals("getApplicationInfo")) && args[0] instanceof String
+                        && GoogleSigs.isGoogle((String) args[0])) {
+                    PackageInfo pi = microG((String) args[0]);
+                    if (pi != null) return n.equals("getPackageInfo") ? pi : pi.applicationInfo;
+                }
                 if (n.equals("getActivityInfo") && args[0] instanceof ComponentName
                         && app.pkg.equals(((ComponentName) args[0]).getPackageName())) {
                     PackageInfo pi = GuestInstaller.packageInfo(host, app, 0);
@@ -42,6 +53,16 @@ public final class PackageManagerHook {
                 }
             }
             return Spoof.invokeReal(real, m, Spoof.pkgArgs(args, app.pkg, hostPkg));
+        }
+
+        private PackageInfo microG(String pkg) {
+            GuestApp g = BoxCore.get().registry().get(pkg);
+            if (g == null) return null; // not installed in the sandbox -> fall through to the real system
+            PackageInfo pi = GuestInstaller.packageInfo(host, g, 0);
+            if (pi == null) return null;
+            Signature[] s = GoogleSigs.load(host, pkg);
+            if (s != null) pi.signatures = s;
+            return pi;
         }
     }
 }

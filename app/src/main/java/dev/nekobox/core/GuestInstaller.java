@@ -95,6 +95,7 @@ public final class GuestInstaller {
         ai.sourceDir = ai.publicSourceDir = app.apk();
         ai.nativeLibraryDir = app.libDir();
         ai.dataDir = new File(core.virtualRoot(app.pkg), "data").getPath();
+        ai.credentialProtectedDataDir = new File(core.virtualRoot(app.pkg), "data").getPath();
         ai.deviceProtectedDataDir = new File(core.virtualRoot(app.pkg), "data_de").getPath();
         ai.uid = android.os.Process.myUid();
         ai.processName = core.hostPackage() + ":p" + core.currentSlot();

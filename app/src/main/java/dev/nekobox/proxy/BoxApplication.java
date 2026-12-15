@@ -9,6 +9,7 @@ import java.io.FileInputStream;
 public class BoxApplication extends Application {
     @Override protected void attachBaseContext(Context base) {
         super.attachBaseContext(base);
+        dev.nekobox.core.Reflect.exemptHiddenApis();
         BoxCore.attach(base);
         String proc = processName();
         int i = proc.lastIndexOf(":p");
