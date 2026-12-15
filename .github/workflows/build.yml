@@ -17,7 +17,6 @@ jobs:
 
     env:
       NDK_VERSION: 26.3.11579264
-      ANDROID_PLATFORM: android-34
 
     steps:
       - name: Checkout source
@@ -31,6 +30,8 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Install Android SDK and NDK
         run: |
@@ -52,12 +53,13 @@ jobs:
         with:
           tool: cargo-ndk
 
-      - name: Verify build environment
+      - name: Verify environment
         run: |
           java -version
           rustc --version
           cargo --version
           cargo ndk --version
+          sdkmanager --list_installed
           test -d "$ANDROID_NDK_HOME"
 
       - name: Run Rust tests
