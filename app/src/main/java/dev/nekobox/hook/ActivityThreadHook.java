@@ -117,6 +117,7 @@ public final class ActivityThreadHook {
     static void fixContext(Context c, String host) {
         if (c == null) return;
         try { Reflect.set(c, "mOpPackageName", host); } catch (Throwable ignored) {}
+        try { Reflect.set(c.getContentResolver(), "mPackageName", host); } catch (Throwable ignored) {}
         if (Build.VERSION.SDK_INT >= 31) {
             try {
                 Class<?> b = Class.forName("android.content.AttributionSource$Builder");
@@ -148,6 +149,13 @@ public final class ActivityThreadHook {
                 Object at = Reflect.callStatic(Reflect.cls("android.app.ActivityThread"), "currentActivityThread", new Class<?>[0]);
                 Reflect.call(at, "installContentProviders", new Class<?>[]{Context.class, List.class}, a, list);
             } catch (Throwable t) { Diag.e(TAG, "installing guest providers failed", t); }
+        }
+
+        /** Runs before Application.attachBaseContext: the earliest point where the guest's context is reachable. */
+        @Override public Application newApplication(ClassLoader cl, String className, Context context)
+                throws InstantiationException, IllegalAccessException, ClassNotFoundException {
+            if (context != null && app.pkg.equals(context.getPackageName())) fixContext(context, host);
+            return super.newApplication(cl, className, context);
         }
 
         @Override public void callApplicationOnCreate(Application a) {

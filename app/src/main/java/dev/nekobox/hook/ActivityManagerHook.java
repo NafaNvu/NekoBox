@@ -52,7 +52,9 @@ public final class ActivityManagerHook {
                     }
                 }
             }
-            return Spoof.invokeReal(real, m, a);
+            Object res = Spoof.invokeReal(real, m, a);
+            if (res != null && m.getName().equals("getContentProvider")) ProviderHook.wrapHolder(res, guest, host);
+            return res;
         }
     }
 }

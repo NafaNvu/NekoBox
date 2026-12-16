@@ -43,6 +43,8 @@ public final class GuestRuntime {
             ActivityManagerHook.install(pkg, core.hostPackage(), slot);
             PackageManagerHook.install(core.context(), app, core.hostPackage());
             LocationHook.install(pkg);
+            dev.nekobox.hook.ServiceHooks.install(pkg, core.hostPackage());
+            dev.nekobox.hook.ProviderHook.install(pkg, core.hostPackage());
             ActivityThreadHook.install(core.context(), app, XposedLoader.forApp(core, app));
         } catch (Throwable t) {
             Diag.e(TAG, "framework hooks failed", t);
