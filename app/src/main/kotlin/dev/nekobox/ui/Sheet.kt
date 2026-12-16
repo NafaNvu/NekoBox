@@ -46,19 +46,19 @@ fun Activity.sheet(title: String, subtitle: String?, headIcon: Drawable?, items:
 
     val tv = TypedValue()
     theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
-    for (it in items) {
-        val tint = if (it.danger) 0xFFFF6B6B.toInt() else 0xFF8FB4FF.toInt()
+    for (item in items) {
+        val tint = if (item.danger) 0xFFFF6B6B.toInt() else 0xFF8FB4FF.toInt()
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), dp(13), dp(14), dp(13))
             setBackgroundResource(tv.resourceId)
-            setOnClickListener { d.dismiss(); it.action() }
+            setOnClickListener { d.dismiss(); item.action() }
         }
-        row.addView(ImageView(this).apply { setImageResource(it.icon); setColorFilter(tint) }, LinearLayout.LayoutParams(dp(24), dp(24)))
+        row.addView(ImageView(this).apply { setImageResource(item.icon); setColorFilter(tint) }, LinearLayout.LayoutParams(dp(24), dp(24)))
         row.addView(TextView(this).apply {
-            text = it.label; textSize = 16f
-            setTextColor(if (it.danger) 0xFFFF8A8A.toInt() else Color.WHITE)
+            text = item.label; textSize = 16f
+            setTextColor(if (item.danger) 0xFFFF8A8A.toInt() else Color.WHITE)
             setPadding(dp(18), 0, 0, 0)
         })
         card.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
