@@ -33,6 +33,7 @@ public final class ServiceHooks {
         for (String n : SERVICES) {
             try { wrap(n, guest, host); } catch (Throwable t) { Diag.log(TAG, "skip service " + n + ": " + t, null); }
         }
+        try { disableAutofill(); } catch (Throwable t) { Diag.log(TAG, "autofill: " + t, null); }
         try { hookUriGrants(guest, host); } catch (Throwable t) { Diag.log(TAG, "uri grants: " + t, null); }
         try { fixStaticService("android.app.NotificationManager", "sService", "android.app.INotificationManager", guest, host); }
         catch (Throwable t) { Diag.log(TAG, "notification static: " + t, null); }
@@ -58,6 +59,43 @@ public final class ServiceHooks {
                     try { return m.invoke(real, a); } catch (InvocationTargetException e) { throw e.getCause(); }
                 });
         cache.put(name, fake);
+    }
+
+    /**
+     * The system autofill service does not know guest components and never answers, so
+     * AutofillManager times out after 5s and throws on the UI thread. Present a service that
+     * simply reports "autofill disabled" to every client.
+     */
+    @SuppressWarnings("unchecked")
+    private static void disableAutofill() throws Exception {
+        Class<?> sm = Reflect.cls("android.os.ServiceManager");
+        Map<String, IBinder> cache = (Map<String, IBinder>) Reflect.getStatic(sm, "sCache");
+        IBinder real = (IBinder) Reflect.callStatic(sm, "getService", new Class<?>[]{String.class}, "autofill");
+        if (real == null) return;
+        final String desc = real.getInterfaceDescriptor();
+        Class<?> iface = Class.forName(desc);
+        final Object noop = Proxy.newProxyInstance(iface.getClassLoader(), new Class<?>[]{iface}, (p, m, a) -> {
+            if (a != null) for (Object o : a) {
+                if (o == null) continue;
+                for (Class<?> k = o.getClass(); k != null; k = k.getSuperclass())
+                    for (Class<?> i : k.getInterfaces())
+                        if (i.getName().equals("com.android.internal.os.IResultReceiver")) {
+                            i.getMethod("send", int.class, android.os.Bundle.class).invoke(o, 0, null);
+                            break;
+                        }
+            }
+            Class<?> r = m.getReturnType();
+            if (r == boolean.class) return false;
+            if (r == int.class) return 0;
+            if (r == long.class) return 0L;
+            return null;
+        });
+        IBinder fake = (IBinder) Proxy.newProxyInstance(IBinder.class.getClassLoader(), new Class<?>[]{IBinder.class},
+                (p, m, a) -> {
+                    if ("queryLocalInterface".equals(m.getName()) && a != null && desc.equals(a[0])) return noop;
+                    try { return m.invoke(real, a); } catch (InvocationTargetException e) { throw e.getCause(); }
+                });
+        cache.put("autofill", fake);
     }
 
     /** ContentResolver.getPersistedUriPermissions etc. go through UriGrantsManager's singleton (API 29+). */
