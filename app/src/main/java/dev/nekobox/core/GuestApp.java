@@ -14,6 +14,18 @@ public final class GuestApp {
     public String label() { return j.optString("label", pkg); }
     public String apk() { return j.optString("apk"); }
     public String libDir() { return j.optString("lib"); }
+    /** Paths of copied split APKs (App Bundle installs), or null. */
+    public String[] splits() { return strs("splits"); }
+    public String[] splitNames() { return strs("splitNames"); }
+
+    private String[] strs(String k) {
+        JSONArray a = j.optJSONArray(k);
+        if (a == null || a.length() == 0) return null;
+        String[] r = new String[a.length()];
+        for (int i = 0; i < r.length; i++) r[i] = a.optString(i);
+        return r;
+    }
+
     public int sharedMode() { return j.optInt("sharedMode", 1); }
     public boolean xposed() { return j.optBoolean("xposed", false); }
 

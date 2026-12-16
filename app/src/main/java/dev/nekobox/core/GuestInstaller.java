@@ -31,9 +31,9 @@ public final class GuestInstaller {
         return installApk(c, new File(ai.sourceDir), false);
     }
 
-    public static GuestApp installFromFile(Context c, File apk) throws Exception { return installApk(c, apk, false); }
+    public static GuestApp installFromFile(Context c, File apk) throws Exception { return installApk(c, apk, null, null); }
 
-    private static GuestApp installApk(Context c, File src, boolean unused) throws Exception {
+    private static GuestApp installApk(Context c, File src, String[] splitSrc, String[] splitNames) throws Exception {
         BoxCore core = BoxCore.get();
         PackageManager pm = c.getPackageManager();
         PackageInfo pi = pm.getPackageArchiveInfo(src.getPath(), PackageManager.GET_ACTIVITIES | PackageManager.GET_META_DATA);
@@ -48,11 +48,27 @@ public final class GuestInstaller {
         if (!lib.mkdirs() && !lib.isDirectory()) throw new IOException("mkdir " + lib);
         copy(new FileInputStream(src), new FileOutputStream(apk));
         apk.setReadOnly(); // Android 14 refuses to load writable dex files.
-        extractLibs(apk, lib);
+        java.util.List<File> all = new java.util.ArrayList<>();
+        all.add(apk);
+        org.json.JSONArray splitPaths = new org.json.JSONArray(), names = new org.json.JSONArray();
+        if (splitSrc != null) {
+            for (int i = 0; i < splitSrc.length; i++) {
+                File sp = new File(dir, "split_" + i + ".apk");
+                copy(new FileInputStream(splitSrc[i]), new FileOutputStream(sp));
+                sp.setReadOnly();
+                all.add(sp);
+                splitPaths.put(sp.getPath());
+                names.put(splitNames != null && i < splitNames.length ? splitNames[i] : "split_" + i);
+            }
+        }
+        extractLibs(all, lib);
 
         pi.applicationInfo.sourceDir = pi.applicationInfo.publicSourceDir = apk.getPath();
         String label = String.valueOf(pi.applicationInfo.loadLabel(pm));
         core.registry().put(pkg, label, apk.getPath(), lib.getPath());
+        core.registry().update(pkg, "splits", splitPaths);
+        core.registry().update(pkg, "splitNames", names);
+        Diag.i("NEKO.Install", pkg + ": base + " + splitPaths.length() + " split(s)");
         core.virtualRoot(pkg).mkdirs();
         return core.registry().get(pkg);
     }
@@ -64,20 +80,22 @@ public final class GuestInstaller {
         deleteRec(core.virtualRoot(pkg)); // wipes the guest's private data and virtual sdcard
     }
 
-    private static void extractLibs(File apk, File outDir) throws IOException {
-        String[] abis = Build.SUPPORTED_64_BIT_ABIS;
-        try (ZipFile z = new ZipFile(apk)) {
-            for (String abi : abis) {
-                boolean any = false;
-                for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) {
-                    ZipEntry ze = e.nextElement();
-                    String n = ze.getName();
-                    if (!n.startsWith("lib/" + abi + "/") || !n.endsWith(".so")) continue;
-                    any = true;
-                    copy(z.getInputStream(ze), new FileOutputStream(new File(outDir, n.substring(n.lastIndexOf('/') + 1))));
+    /** Native libs may live in the base APK or in a config split (config.arm64_v8a). */
+    private static void extractLibs(java.util.List<File> apks, File outDir) throws IOException {
+        for (String abi : Build.SUPPORTED_64_BIT_ABIS) {
+            boolean any = false;
+            for (File apk : apks) {
+                try (ZipFile z = new ZipFile(apk)) {
+                    for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) {
+                        ZipEntry ze = e.nextElement();
+                        String n = ze.getName();
+                        if (!n.startsWith("lib/" + abi + "/") || !n.endsWith(".so")) continue;
+                        any = true;
+                        copy(z.getInputStream(ze), new FileOutputStream(new File(outDir, n.substring(n.lastIndexOf('/') + 1))));
+                    }
                 }
-                if (any) return; // first ABI that has libs wins
             }
+            if (any) return; // first ABI that has libs wins
         }
     }
 
@@ -94,6 +112,12 @@ public final class GuestInstaller {
     static void fix(ApplicationInfo ai, GuestApp app) {
         BoxCore core = BoxCore.get();
         ai.sourceDir = ai.publicSourceDir = app.apk();
+        String[] sp = app.splits();
+        if (sp != null) {
+            ai.splitSourceDirs = sp;
+            ai.splitPublicSourceDirs = sp;
+            ai.splitNames = app.splitNames();
+        }
         ai.nativeLibraryDir = app.libDir();
         ai.dataDir = new File(core.virtualRoot(app.pkg), "data").getPath();
         try { Reflect.set(ai, "credentialProtectedDataDir", ai.dataDir); } catch (Throwable ignored) {} // hidden field
