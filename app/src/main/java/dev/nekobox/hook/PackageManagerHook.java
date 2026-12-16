@@ -12,6 +12,7 @@ import dev.nekobox.core.GuestInstaller;
 import dev.nekobox.core.Reflect;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Makes the guest's own package visible to itself, shows microG (if installed in the sandbox)
@@ -30,11 +31,40 @@ public final class PackageManagerHook {
 
     private static final class H extends Spoof.H {
         final Context host; final GuestApp app; final String hostPkg;
+        /** Enabled/disabled state of the guest's own components and package: the real PMS does not know them. */
+        final ConcurrentHashMap<String, Integer> enabled = new ConcurrentHashMap<>();
         H(Object real, Context host, GuestApp app, String hostPkg) { super(real); this.host = host; this.app = app; this.hostPkg = hostPkg; }
 
         @Override public Object invoke(Object proxy, Method m, Object[] args) throws Throwable {
             String n = m.getName();
             if (args != null && args.length > 0) {
+                if (args[0] instanceof ComponentName && app.pkg.equals(((ComponentName) args[0]).getPackageName())) {
+                    ComponentName cn = (ComponentName) args[0];
+                    if (n.equals("setComponentEnabledSetting") && args.length > 1 && args[1] instanceof Integer) {
+                        enabled.put(cn.flattenToString(), (Integer) args[1]);
+                        return null;
+                    }
+                    if (n.equals("getComponentEnabledSetting")) {
+                        Integer v = enabled.get(cn.flattenToString());
+                        return v == null ? 0 : v;
+                    }
+                    if (n.equals("getReceiverInfo") || n.equals("getServiceInfo") || n.equals("getProviderInfo")) {
+                        PackageInfo pi = GuestInstaller.packageInfo(host, app, 0);
+                        android.content.pm.ComponentInfo[] list = pi == null ? null
+                                : n.equals("getReceiverInfo") ? pi.receivers : n.equals("getServiceInfo") ? pi.services : pi.providers;
+                        if (list != null) for (android.content.pm.ComponentInfo ci : list) if (ci.name.equals(cn.getClassName())) return ci;
+                    }
+                }
+                if (args[0] instanceof String && app.pkg.equals(args[0])) {
+                    if (n.equals("setApplicationEnabledSetting") && args.length > 1 && args[1] instanceof Integer) {
+                        enabled.put(app.pkg, (Integer) args[1]);
+                        return null;
+                    }
+                    if (n.equals("getApplicationEnabledSetting")) {
+                        Integer v = enabled.get(app.pkg);
+                        return v == null ? 0 : v;
+                    }
+                }
                 if ((n.equals("getPackageInfo") || n.equals("getApplicationInfo")) && app.pkg.equals(args[0])) {
                     PackageInfo pi = GuestInstaller.packageInfo(host, app, 0);
                     if (pi != null) return n.equals("getPackageInfo") ? pi : pi.applicationInfo;
