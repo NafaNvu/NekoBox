@@ -43,6 +43,17 @@ public final class BoxCore {
     public File appDir(String pkg) { return new File(root, "apps/" + pkg); }
 
     /** Everything a guest owns: data/, data_de/, sdcard/. Deleting this wipes the guest. */
+    /** The one NekoBox-wide "phone storage" every guest sees as /sdcard (app-specific Android/ dirs stay per-app). */
+    public File sharedStorage() {
+        File d = new File(root, "storage/emulated/" + USER);
+        if (!d.isDirectory()) {
+            d.mkdirs();
+            for (String n : new String[]{"DCIM", "Download", "Pictures", "Movies", "Music", "Documents", "Podcasts", "Ringtones", "Alarms", "Notifications"})
+                new File(d, n).mkdirs();
+        }
+        return d;
+    }
+
     public File virtualRoot(String pkg) { return new File(root, "virtual/" + USER + "/" + pkg); }
 
     public void launch(String pkg) throws Exception {

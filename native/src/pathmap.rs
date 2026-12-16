@@ -32,6 +32,8 @@ pub struct Config {
     /// Absolute dir that owns everything of this guest: `<root>/data`, `<root>/sdcard`, ...
     pub virtual_root: String,
     pub mode: SharedMode,
+    /// NekoBox-wide shared storage root (one "phone" storage for every guest). Empty = per-app `<root>/sdcard`.
+    pub shared_sdcard: String,
 }
 
 pub struct PathMapper {
@@ -143,7 +145,9 @@ impl PathMapper {
     /// `rel` is "" or starts with '/'.
     fn map_shared(&self, rel: &str) -> Option<String> {
         let vr = &self.cfg.virtual_root;
-        let virt = || Some(format!("{vr}/sdcard{rel}"));
+        let own = || Some(format!("{vr}/sdcard{rel}"));
+        let shared = &self.cfg.shared_sdcard;
+        let virt = || if shared.is_empty() { own() } else { Some(format!("{shared}{rel}")) };
         let trimmed = rel.trim_start_matches('/');
         let first = trimmed.split('/').next().unwrap_or("");
 
@@ -152,11 +156,11 @@ impl PathMapper {
         if first == "Android" {
             let kind = trimmed.split('/').nth(1).unwrap_or("");
             if matches!(kind, "data" | "obb" | "media") {
-                return virt();
+                return own();
             }
             return match self.cfg.mode {
                 SharedMode::Passthrough => None,
-                _ => virt(),
+                _ => own(),
             };
         }
 
@@ -194,7 +198,34 @@ mod tests {
             user: 0,
             virtual_root: "/v/0/com.game".into(),
             mode,
+            shared_sdcard: String::new(),
         })
+    }
+
+    fn shared_mapper(mode: SharedMode) -> PathMapper {
+        PathMapper::new(Config {
+            guest_pkg: "com.game".into(),
+            host_pkg: "dev.nekobox".into(),
+            user: 0,
+            virtual_root: "/v/0/com.game".into(),
+            mode,
+            shared_sdcard: "/nb/storage/emulated/0".into(),
+        })
+    }
+
+    #[test]
+    fn shared_nekobox_storage_is_common_to_all_guests() {
+        let m = shared_mapper(SharedMode::Isolated);
+        // file manager root and normal folders -> the one NekoBox storage
+        assert_eq!(m.map("/storage/emulated/0").unwrap(), "/nb/storage/emulated/0");
+        assert_eq!(m.map("/sdcard/DCIM/a.jpg").unwrap(), "/nb/storage/emulated/0/DCIM/a.jpg");
+        assert_eq!(m.map("/storage/self/primary/Download").unwrap(), "/nb/storage/emulated/0/Download");
+        // app-specific dirs stay private to the guest
+        assert_eq!(m.map("/sdcard/Android/data/com.game/files").unwrap(), "/v/0/com.game/sdcard/Android/data/com.game/files");
+        // hybrid: real media still real, the rest goes to NekoBox storage
+        let h = shared_mapper(SharedMode::Hybrid);
+        assert!(h.map("/sdcard/DCIM/a.jpg").is_none());
+        assert_eq!(h.map("/sdcard/Foo/b").unwrap(), "/nb/storage/emulated/0/Foo/b");
     }
 
     #[test]

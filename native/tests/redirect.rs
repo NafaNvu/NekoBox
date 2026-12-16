@@ -12,6 +12,7 @@ fn guest_writes_land_in_virtual_root_and_real_media_passes_through() {
         user: 0,
         virtual_root: vr.clone(),
         mode: SharedMode::Hybrid,
+        shared_sdcard: String::new(),
     });
     // pretend the "real" Download dir is a temp dir via passthrough of a path we own
     m.add_passthrough("Download");

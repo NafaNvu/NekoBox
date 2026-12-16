@@ -31,7 +31,7 @@ public final class GuestRuntime {
 
         try {
             NativeCore.load();
-            NativeCore.nativeInit(vroot.getPath(), pkg, core.hostPackage(), BoxCore.USER, app.sharedMode());
+            NativeCore.nativeInit(vroot.getPath(), pkg, core.hostPackage(), BoxCore.USER, app.sharedMode(), core.sharedStorage().getPath());
             JSONArray allow = app.passthrough();
             for (int i = 0; i < allow.length(); i++) NativeCore.nativeAddPassthrough(allow.optString(i));
             Diag.i(TAG, pkg + ": native hooks patched slots: " + NativeCore.nativeEnable());

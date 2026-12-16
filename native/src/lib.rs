@@ -1,7 +1,7 @@
 //! NekoBox native core.
 //!
 //! JNI surface (class `dev.nekobox.nativebridge.NativeCore`):
-//!   nativeInit(virtualRoot, guestPkg, hostPkg, user, sharedMode) -> boolean
+//!   nativeInit(virtualRoot, guestPkg, hostPkg, user, sharedMode, sharedSdcard) -> boolean
 //!   nativeAddPassthrough(relPath), nativeAddRedirect(from, to)
 //!   nativeEnable() -> int          // GOT slots patched
 //!   nativeMapPath(path) -> String? // for UI / debugging
@@ -28,6 +28,7 @@ pub extern "system" fn Java_dev_nekobox_nativebridge_NativeCore_nativeInit(
     host: JString,
     user: jint,
     mode: jint,
+    shared: JString,
 ) -> jboolean {
     #[cfg(target_os = "android")]
     android_logger::init_once(android_logger::Config::default().with_tag("bbcore"));
@@ -40,6 +41,7 @@ pub extern "system" fn Java_dev_nekobox_nativebridge_NativeCore_nativeInit(
         user: user.max(0) as u32,
         virtual_root: root.trim_end_matches('/').to_string(),
         mode: SharedMode::from_i32(mode),
+        shared_sdcard: s(&mut env, &shared).unwrap_or_default().trim_end_matches('/').to_string(),
     });
     *hooks::MAPPER.write().unwrap() = Some(m);
     JNI_TRUE

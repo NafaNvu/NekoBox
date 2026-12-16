@@ -14,7 +14,7 @@ public final class NativeCore {
         }
     }
 
-    public static native boolean nativeInit(String virtualRoot, String guestPkg, String hostPkg, int user, int sharedMode);
+    public static native boolean nativeInit(String virtualRoot, String guestPkg, String hostPkg, int user, int sharedMode, String sharedSdcard);
     public static native void nativeAddPassthrough(String relPath);
     public static native void nativeAddRedirect(String from, String to);
     /** @return number of GOT slots patched */

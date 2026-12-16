@@ -26,7 +26,7 @@ public final class GuestApp {
         return r;
     }
 
-    public int sharedMode() { return j.optInt("sharedMode", 1); }
+    public int sharedMode() { return j.optInt("sharedMode", 0); }
     public boolean xposed() { return j.optBoolean("xposed", false); }
 
     public JSONArray passthrough() {

@@ -23,11 +23,13 @@ class StorageSettingsActivity : Activity() {
         title = "Storage: ${app.label()}"
         val col = page()
 
-        col.label("Own storage is always separate (private data + virtual /sdcard). Choose how it sees the real phone storage:")
+        col.label("NekoBox has its own phone storage, shared by all apps inside it. A file manager here opens it instead of the real phone storage:")
+        col.label(BoxCore.get().sharedStorage().path, bold = true)
+        col.label("Choose how much of the REAL phone storage this app can also see:")
         val group = RadioGroup(this)
         val modes = listOf(
-            NativeCore.HYBRID to "Hybrid (recommended): real DCIM, Download, Pictures, Music, Movies, Documents; other folders stay in the sandbox",
-            NativeCore.ISOLATED to "Isolated: sandbox only, real storage invisible",
+            NativeCore.ISOLATED to "NekoBox storage only (recommended): real phone storage is invisible",
+            NativeCore.HYBRID to "Hybrid: real DCIM, Download, Pictures, Music, Movies, Documents; everything else is NekoBox storage",
             NativeCore.PASSTHROUGH to "Full access: whole real /sdcard (only Android/data and private data stay virtual)",
         )
         modes.forEach { (m, text) ->
