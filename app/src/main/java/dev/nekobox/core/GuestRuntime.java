@@ -20,7 +20,7 @@ public final class GuestRuntime {
         core.setSlot(slot);
         String pkg = core.registry().slotOwner(slot);
         GuestApp app = pkg == null ? null : core.registry().get(pkg);
-        if (app == null) { Log.w(TAG, "slot " + slot + " has no owner; staying a plain process"); return; }
+        if (app == null) { Diag.log(TAG, "slot " + slot + " has no owner; staying a plain process", null); return; }
 
         Reflect.exemptHiddenApis();
 
@@ -34,9 +34,9 @@ public final class GuestRuntime {
             NativeCore.nativeInit(vroot.getPath(), pkg, core.hostPackage(), BoxCore.USER, app.sharedMode());
             JSONArray allow = app.passthrough();
             for (int i = 0; i < allow.length(); i++) NativeCore.nativeAddPassthrough(allow.optString(i));
-            Log.i(TAG, "native hooks patched slots: " + NativeCore.nativeEnable());
+            Diag.i(TAG, pkg + ": native hooks patched slots: " + NativeCore.nativeEnable());
         } catch (Throwable t) {
-            Log.e(TAG, "native layer failed; continuing with framework-level redirection only", t);
+            Diag.e(TAG, "native layer failed; continuing with framework-level redirection only", t);
         }
 
         try {
@@ -45,7 +45,7 @@ public final class GuestRuntime {
             LocationHook.install(pkg);
             ActivityThreadHook.install(core.context(), app, XposedLoader.forApp(core, app));
         } catch (Throwable t) {
-            Log.e(TAG, "framework hooks failed", t);
+            Diag.e(TAG, "framework hooks failed", t);
         }
     }
 }

@@ -8,18 +8,24 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
+import android.content.pm.ProviderInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Message;
 import android.os.PersistableBundle;
 import android.os.Process;
-import android.util.Log;
+import dev.nekobox.core.Diag;
 import dev.nekobox.core.GuestApp;
 import dev.nekobox.core.GuestInstaller;
 import dev.nekobox.core.Reflect;
+import dev.nekobox.nativebridge.NativeCore;
 import dev.nekobox.proxy.ProxyActivity;
 import dev.nekobox.xposed.XposedLoader;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -29,21 +35,37 @@ import java.util.List;
  */
 public final class ActivityThreadHook {
     private static final String TAG = "NEKO.ATHook";
-    private static final int LAUNCH_ACTIVITY = 100;      // API <= 27
-    private static final int EXECUTE_TRANSACTION = 159;  // API >= 28
+    private static int launchActivity = 100;      // API <= 27
+    private static int executeTransaction = 159;  // API >= 28
     private ActivityThreadHook() {}
 
+    private static int constant(String name, int fallback) {
+        try { return (Integer) Reflect.getStatic(Class.forName("android.app.ActivityThread$H"), name); }
+        catch (Throwable t) { return fallback; }
+    }
+
     public static void install(Context host, GuestApp app, XposedLoader xposed) throws Exception {
+        launchActivity = constant("LAUNCH_ACTIVITY", 100);
+        executeTransaction = constant("EXECUTE_TRANSACTION", 159);
+
         Object at = Reflect.callStatic(Reflect.cls("android.app.ActivityThread"), "currentActivityThread", new Class<?>[0]);
         Handler h = (Handler) Reflect.get(at, "mH");
         Reflect.set(h, "mCallback", (Handler.Callback) msg -> { onMessage(host, app, msg); return false; });
-        Reflect.set(at, "mInstrumentation", new BoxInstrumentation(app.pkg, host.getPackageName(), xposed));
+
+        // Replace Instrumentation with a subclass that carries over the original's state.
+        Instrumentation base = (Instrumentation) Reflect.get(at, "mInstrumentation");
+        BoxInstrumentation bi = new BoxInstrumentation(app, host.getPackageName(), xposed);
+        for (Field f : Instrumentation.class.getDeclaredFields()) {
+            if (Modifier.isStatic(f.getModifiers())) continue;
+            try { f.setAccessible(true); f.set(bi, f.get(base)); } catch (Throwable ignored) {}
+        }
+        Reflect.set(at, "mInstrumentation", bi);
     }
 
     private static void onMessage(Context host, GuestApp app, Message msg) {
         try {
             if (Build.VERSION.SDK_INT >= 28) {
-                if (msg.what != EXECUTE_TRANSACTION) return;
+                if (msg.what != executeTransaction) return;
                 List<?> items = (List<?>) Reflect.get(msg.obj, "mActivityCallbacks");
                 if (items == null) return;
                 for (Object it : items) {
@@ -55,14 +77,14 @@ public final class ActivityThreadHook {
                         Reflect.set(it, "mInfo", activityInfo(host, app, target));
                     }
                 }
-            } else if (msg.what == LAUNCH_ACTIVITY) {
+            } else if (msg.what == launchActivity) {
                 Intent target = unwrap((Intent) Reflect.get(msg.obj, "intent"));
                 if (target == null) return;
                 Reflect.set(msg.obj, "intent", target);
                 Reflect.set(msg.obj, "activityInfo", activityInfo(host, app, target));
             }
         } catch (Throwable t) {
-            Log.e(TAG, "launch swap failed", t);
+            Diag.e(TAG, "launch swap failed", t);
         }
     }
 
@@ -101,34 +123,67 @@ public final class ActivityThreadHook {
                 Object builder = b.getConstructor(int.class).newInstance(Process.myUid());
                 b.getMethod("setPackageName", String.class).invoke(builder, host);
                 Reflect.set(c, "mAttributionSource", b.getMethod("build").invoke(builder));
-            } catch (Throwable t) { Log.w(TAG, "attribution fix failed", t); }
+            } catch (Throwable t) { Diag.log(TAG, "attribution fix failed", t); }
         }
     }
 
+    /** Guest native libs may be loaded at any time; re-scan so their file IO is redirected too. */
+    private static void rescanNative() {
+        try { NativeCore.nativeEnable(); } catch (Throwable ignored) {}
+    }
+
     private static final class BoxInstrumentation extends Instrumentation {
-        private final String guest, host;
+        private final GuestApp app;
+        private final String host;
         private final XposedLoader xp; // may be null
 
-        BoxInstrumentation(String guest, String host, XposedLoader xp) { this.guest = guest; this.host = host; this.xp = xp; }
+        BoxInstrumentation(GuestApp app, String host, XposedLoader xp) { this.app = app; this.host = host; this.xp = xp; }
 
-        @Override public void callApplicationOnCreate(Application app) {
-            if (guest.equals(app.getPackageName())) {
-                fixContext(app.getBaseContext(), host);
+        /** The framework installs a process' ContentProviders before Application.onCreate; guests skipped that. */
+        private void installProviders(Application a) {
+            try {
+                PackageInfo pi = GuestInstaller.packageInfo(a, app, 0);
+                if (pi == null || pi.providers == null || pi.providers.length == 0) return;
+                List<ProviderInfo> list = new ArrayList<>(Arrays.asList(pi.providers));
+                Object at = Reflect.callStatic(Reflect.cls("android.app.ActivityThread"), "currentActivityThread", new Class<?>[0]);
+                Reflect.call(at, "installContentProviders", new Class<?>[]{Context.class, List.class}, a, list);
+            } catch (Throwable t) { Diag.e(TAG, "installing guest providers failed", t); }
+        }
+
+        @Override public void callApplicationOnCreate(Application a) {
+            if (app.pkg.equals(a.getPackageName())) {
+                fixContext(a.getBaseContext(), host);
+                rescanNative();
+                installProviders(a);
                 if (xp != null) {
-                    try { xp.onPackageLoad(app); } catch (Throwable t) { Log.e(TAG, "xposed load failed", t); }
+                    try { xp.onPackageLoad(a); } catch (Throwable t) { Diag.e(TAG, "xposed load failed", t); }
                 }
             }
-            super.callApplicationOnCreate(app);
+            try {
+                super.callApplicationOnCreate(a);
+            } catch (RuntimeException e) {
+                if (app.pkg.equals(a.getPackageName())) Diag.e(TAG, app.pkg + " Application.onCreate crashed", e);
+                throw e;
+            }
+            if (app.pkg.equals(a.getPackageName())) rescanNative();
         }
 
         @Override public void callActivityOnCreate(Activity a, Bundle b) {
-            if (guest.equals(a.getPackageName())) fixContext(a.getBaseContext(), host);
-            super.callActivityOnCreate(a, b);
+            if (app.pkg.equals(a.getPackageName())) { fixContext(a.getBaseContext(), host); rescanNative(); }
+            guardedCreate(a, () -> super.callActivityOnCreate(a, b));
         }
 
         @Override public void callActivityOnCreate(Activity a, Bundle b, PersistableBundle p) {
-            if (guest.equals(a.getPackageName())) fixContext(a.getBaseContext(), host);
-            super.callActivityOnCreate(a, b, p);
+            if (app.pkg.equals(a.getPackageName())) { fixContext(a.getBaseContext(), host); rescanNative(); }
+            guardedCreate(a, () -> super.callActivityOnCreate(a, b, p));
+        }
+
+        private void guardedCreate(Activity a, Runnable r) {
+            try { r.run(); }
+            catch (RuntimeException e) {
+                Diag.e(TAG, a.getClass().getName() + " onCreate crashed", e);
+                throw e;
+            }
         }
     }
 }

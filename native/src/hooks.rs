@@ -149,26 +149,6 @@ unsafe extern "C" fn h_rename(a: *const c_char, b: *const c_char) -> c_int {
     f(ra.as_ref().map_or(a, |c| c.as_ptr()), rb.as_ref().map_or(b, |c| c.as_ptr()))
 }
 
-// Libraries the guest dlopen()s later must be patched too.
-static O_DLOPEN: AtomicUsize = AtomicUsize::new(0);
-static O_DLOPEN_EXT: AtomicUsize = AtomicUsize::new(0);
-unsafe extern "C" fn h_dlopen(name: *const c_char, flags: c_int) -> *mut c_void {
-    let f = orig!(O_DLOPEN, unsafe extern "C" fn(*const c_char, c_int) -> *mut c_void);
-    let r = f(name, flags);
-    if !r.is_null() {
-        elfhook::rescan();
-    }
-    r
-}
-unsafe extern "C" fn h_dlopen_ext(name: *const c_char, flags: c_int, ext: *const c_void) -> *mut c_void {
-    let f = orig!(O_DLOPEN_EXT, unsafe extern "C" fn(*const c_char, c_int, *const c_void) -> *mut c_void);
-    let r = f(name, flags, ext);
-    if !r.is_null() {
-        elfhook::rescan();
-    }
-    r
-}
-
 fn entries() -> Vec<HookEntry> {
     macro_rules! e {
         ($n:expr, $f:expr, $o:expr) => {
@@ -202,8 +182,6 @@ fn entries() -> Vec<HookEntry> {
         e!("fopen", h_fopen, O_FOPEN),
         e!("fopen64", h_fopen64, O_FOPEN64),
         e!("rename", h_rename, O_RENAME),
-        e!("dlopen", h_dlopen, O_DLOPEN),
-        e!("android_dlopen_ext", h_dlopen_ext, O_DLOPEN_EXT),
     ]
 }
 

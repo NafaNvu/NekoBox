@@ -20,6 +20,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextClock
 import android.widget.TextView
+import dev.nekobox.R
 import dev.nekobox.core.BoxCore
 import dev.nekobox.core.GuestApp
 import dev.nekobox.core.GuestInstaller
@@ -94,15 +95,23 @@ class MainActivity : Activity() {
             background = pill(0x33FFFFFF, 32)
             setPadding(dp(8), dp(10), dp(8), dp(10))
         }
-        fun dockItem(glyph: String, label: String, cls: Class<*>) {
-            dock.addView(TextView(this).apply {
-                text = "$glyph\n$label"; gravity = Gravity.CENTER; textSize = 12f; setTextColor(Color.WHITE)
+        fun dockItem(icon: Int, label: String, cls: Class<*>) {
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(0, dp(4), 0, dp(4))
                 setOnClickListener { startActivity(Intent(this@MainActivity, cls)) }
-            }, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            item.addView(ImageView(this).apply { setImageResource(icon); setColorFilter(Color.WHITE) }, LinearLayout.LayoutParams(dp(26), dp(26)))
+            item.addView(TextView(this).apply {
+                text = label; gravity = Gravity.CENTER; textSize = 11f; setTextColor(0xDDFFFFFF.toInt()); setPadding(0, dp(3), 0, 0)
+            })
+            dock.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        dockItem("＋", "Add app", AddAppActivity::class.java)
-        dockItem("G", "microG", GmsManagerActivity::class.java)
-        dockItem("X", "Xposed", XposedActivity::class.java)
+        dockItem(R.drawable.ic_add, "Add app", AddAppActivity::class.java)
+        dockItem(R.drawable.ic_shield, "microG", GmsManagerActivity::class.java)
+        dockItem(R.drawable.ic_puzzle, "Xposed", XposedActivity::class.java)
+        dockItem(R.drawable.ic_doc, "Log", LogActivity::class.java)
         root.addView(dock, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         setContentView(root)
     }
@@ -137,20 +146,28 @@ class MainActivity : Activity() {
     }
 
     private fun menu(app: GuestApp) {
-        val xp = if (app.xposed()) "Xposed: ON (tap to turn off)" else "Xposed: OFF (tap to turn on)"
-        val items = arrayOf("Open", "Storage access", "Fake location", xp, "Force stop", "Remove (deletes its data)")
-        AlertDialog.Builder(this).setTitle(app.label()).setItems(items) { _, w ->
-            when (w) {
-                0 -> launch(app)
-                1 -> startActivity(Intent(this, StorageSettingsActivity::class.java).putExtra("pkg", app.pkg))
-                2 -> startActivity(Intent(this, FakeLocationActivity::class.java).putExtra("pkg", app.pkg))
-                3 -> { BoxCore.get().registry().update(app.pkg, "xposed", !app.xposed()); toast("Takes effect on next launch"); onResume() }
-                4 -> BoxCore.get().stop(app.pkg)
-                5 -> AlertDialog.Builder(this).setMessage("Delete ${app.label()} and ALL its sandbox data?")
-                    .setPositiveButton("Delete") { _, _ -> GuestInstaller.uninstall(app.pkg); onResume() }
-                    .setNegativeButton("Cancel", null).show()
-            }
-        }.show()
+        val reg = BoxCore.get().registry()
+        sheet(
+            app.label(), app.pkg, synchronized(icons) { icons[app.pkg] },
+            listOf(
+                SheetItem(R.drawable.ic_play, "Open") { launch(app) },
+                SheetItem(R.drawable.ic_folder, "Storage access") {
+                    startActivity(Intent(this, StorageSettingsActivity::class.java).putExtra("pkg", app.pkg))
+                },
+                SheetItem(R.drawable.ic_pin, "Fake location") {
+                    startActivity(Intent(this, FakeLocationActivity::class.java).putExtra("pkg", app.pkg))
+                },
+                SheetItem(R.drawable.ic_puzzle, if (app.xposed()) "Xposed: ON (tap to turn off)" else "Xposed: OFF (tap to turn on)") {
+                    reg.update(app.pkg, "xposed", !app.xposed()); toast("Takes effect on next launch"); onResume()
+                },
+                SheetItem(R.drawable.ic_stop, "Force stop") { BoxCore.get().stop(app.pkg) },
+                SheetItem(R.drawable.ic_trash, "Remove (deletes its data)", danger = true) {
+                    AlertDialog.Builder(this).setMessage("Delete ${app.label()} and ALL its sandbox data?")
+                        .setPositiveButton("Delete") { _, _ -> GuestInstaller.uninstall(app.pkg); onResume() }
+                        .setNegativeButton("Cancel", null).show()
+                },
+            ),
+        )
     }
 
     private inner class Adapter : BaseAdapter() {

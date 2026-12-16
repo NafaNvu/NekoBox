@@ -108,6 +108,19 @@ pub fn rescan() -> usize {
     ctx.patched
 }
 
+/// On Android only touch the libs that actually perform file IO for Java/SQLite/assets and the
+/// guest's own native libs. Patching every system library (art, hwui, GL drivers...) is both
+/// unnecessary and a crash risk.
+#[cfg(target_os = "android")]
+fn lib_allowed(name: &str) -> bool {
+    const ALLOW: [&str; 5] = ["libjavacore", "libopenjdk", "libandroid_runtime", "libsqlite", "libandroidfw"];
+    !skip_lib(name) && (ALLOW.iter().any(|s| name.contains(s)) || name.contains("/files/apps/"))
+}
+#[cfg(not(target_os = "android"))]
+fn lib_allowed(name: &str) -> bool {
+    !skip_lib(name)
+}
+
 fn skip_lib(name: &str) -> bool {
     // libc & friends export the real implementations; the linker must stay untouched.
     const SKIP: [&str; 6] = ["libc.so", "libdl.so", "libm.so", "libbbcore", "/linker", "ld-linux"];
@@ -122,7 +135,7 @@ unsafe extern "C" fn each_lib(info: *mut libc::dl_phdr_info, _sz: usize, data: *
     } else {
         CStr::from_ptr(info.dlpi_name as *const c_char).to_string_lossy().into_owned()
     };
-    if (name.is_empty() && ctx.skip_main) || skip_lib(&name) {
+    if (name.is_empty() && ctx.skip_main) || !lib_allowed(&name) {
         return 0;
     }
     ctx.patched += patch_lib(ctx.entries, info.dlpi_addr as u64, info.dlpi_phdr as *const Phdr, info.dlpi_phnum as usize);

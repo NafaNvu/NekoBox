@@ -11,6 +11,7 @@ public class BoxApplication extends Application {
         super.attachBaseContext(base);
         dev.nekobox.core.Reflect.exemptHiddenApis();
         BoxCore.attach(base);
+        dev.nekobox.core.Diag.installCrashHandler();
         String proc = processName();
         int i = proc.lastIndexOf(":p");
         if (i > 0) {

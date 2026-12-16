@@ -83,10 +83,11 @@ public final class GuestInstaller {
 
     /** ApplicationInfo/ActivityInfo of the guest, with paths rewritten to the sandbox. */
     public static PackageInfo packageInfo(Context c, GuestApp app, int flags) {
-        PackageInfo pi = c.getPackageManager().getPackageArchiveInfo(app.apk(), flags | PackageManager.GET_ACTIVITIES);
+        PackageInfo pi = c.getPackageManager().getPackageArchiveInfo(app.apk(), flags | PackageManager.GET_ACTIVITIES | PackageManager.GET_PROVIDERS);
         if (pi == null) return null;
         fix(pi.applicationInfo, app);
         if (pi.activities != null) for (android.content.pm.ActivityInfo a : pi.activities) fix(a.applicationInfo, app);
+        if (pi.providers != null) for (android.content.pm.ProviderInfo p : pi.providers) fix(p.applicationInfo, app);
         return pi;
     }
 
