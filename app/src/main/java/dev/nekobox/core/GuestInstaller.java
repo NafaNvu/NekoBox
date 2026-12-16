@@ -97,11 +97,12 @@ public final class GuestInstaller {
 
     /** ApplicationInfo/ActivityInfo of the guest, with paths rewritten to the sandbox. */
     public static PackageInfo packageInfo(Context c, GuestApp app, int flags) {
-        PackageInfo pi = c.getPackageManager().getPackageArchiveInfo(app.apk(), flags | PackageManager.GET_ACTIVITIES | PackageManager.GET_PROVIDERS);
+        PackageInfo pi = c.getPackageManager().getPackageArchiveInfo(app.apk(), flags | PackageManager.GET_ACTIVITIES | PackageManager.GET_PROVIDERS | PackageManager.GET_SERVICES);
         if (pi == null) return null;
         fix(pi.applicationInfo, app);
         if (pi.activities != null) for (android.content.pm.ActivityInfo a : pi.activities) fix(a.applicationInfo, app);
         if (pi.providers != null) for (android.content.pm.ProviderInfo p : pi.providers) fix(p.applicationInfo, app);
+        if (pi.services != null) for (android.content.pm.ServiceInfo sv : pi.services) fix(sv.applicationInfo, app);
         return pi;
     }
 
@@ -153,7 +154,28 @@ public final class GuestInstaller {
         return null;
     }
 
+    /** action -> service class, from the manifest's service intent-filters (for implicit service intents). */
+    public static java.util.Map<String, String> serviceActions(String apk, String pkg) throws Exception {
+        java.util.Map<String, String> out = new java.util.HashMap<>();
+        AssetManager am = AssetManager.class.getDeclaredConstructor().newInstance();
+        int cookie = (Integer) AssetManager.class.getMethod("addAssetPath", String.class).invoke(am, apk);
+        try (XmlResourceParser p = am.openXmlResourceParser(cookie, "AndroidManifest.xml")) {
+            String svc = null;
+            for (int ev = p.getEventType(); ev != XmlResourceParser.END_DOCUMENT; ev = p.next()) {
+                if (ev == XmlResourceParser.START_TAG) {
+                    if (p.getName().equals("service")) svc = qualify(pkg, p.getAttributeValue(ANDROID_NS, "name"));
+                    else if (svc != null && p.getName().equals("action")) {
+                        String a = p.getAttributeValue(ANDROID_NS, "name");
+                        if (a != null) out.put(a, svc);
+                    }
+                } else if (ev == XmlResourceParser.END_TAG && p.getName().equals("service")) svc = null;
+            }
+        }
+        return out;
+    }
+
     private static String qualify(String pkg, String n) {
+        if (n == null) return null;
         if (n.startsWith(".")) return pkg + n;
         return n.contains(".") ? n : pkg + "." + n;
     }

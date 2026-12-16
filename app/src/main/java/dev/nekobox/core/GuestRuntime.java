@@ -40,7 +40,7 @@ public final class GuestRuntime {
         }
 
         try {
-            ActivityManagerHook.install(pkg, core.hostPackage(), slot);
+            ActivityManagerHook.install(core.context(), app, slot);
             PackageManagerHook.install(core.context(), app, core.hostPackage());
             LocationHook.install(pkg);
             dev.nekobox.hook.ServiceHooks.install(pkg, core.hostPackage());

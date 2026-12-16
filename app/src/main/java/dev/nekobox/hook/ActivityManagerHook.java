@@ -2,6 +2,8 @@ package dev.nekobox.hook;
 
 import android.app.ActivityManager;
 import android.content.ComponentName;
+import android.content.Context;
+import dev.nekobox.core.GuestApp;
 import android.content.Intent;
 import android.os.Build;
 import dev.nekobox.core.Reflect;
@@ -17,31 +19,36 @@ import java.lang.reflect.Proxy;
 public final class ActivityManagerHook {
     private ActivityManagerHook() {}
 
-    public static void install(String guest, String host, int slot) throws Exception {
+    public static void install(Context hostCtx, GuestApp app, int slot) throws Exception {
+        final String guest = app.pkg, host = hostCtx.getPackageName();
+        final GuestServices svc = new GuestServices(hostCtx, app);
         if (Build.VERSION.SDK_INT >= 26) {
-            hookSingleton(ActivityManager.class, "IActivityManagerSingleton", "android.app.IActivityManager", guest, host, slot);
+            hookSingleton(ActivityManager.class, "IActivityManagerSingleton", "android.app.IActivityManager", guest, host, slot, svc);
         } else {
-            hookSingleton(Reflect.cls("android.app.ActivityManagerNative"), "gDefault", "android.app.IActivityManager", guest, host, slot);
+            hookSingleton(Reflect.cls("android.app.ActivityManagerNative"), "gDefault", "android.app.IActivityManager", guest, host, slot, svc);
         }
         if (Build.VERSION.SDK_INT >= 29) {
-            hookSingleton(Reflect.cls("android.app.ActivityTaskManager"), "IActivityTaskManagerSingleton", "android.app.IActivityTaskManager", guest, host, slot);
+            hookSingleton(Reflect.cls("android.app.ActivityTaskManager"), "IActivityTaskManagerSingleton", "android.app.IActivityTaskManager", guest, host, slot, svc);
         }
     }
 
-    private static void hookSingleton(Class<?> owner, String field, String iface, String guest, String host, int slot) throws Exception {
+    private static void hookSingleton(Class<?> owner, String field, String iface, String guest, String host, int slot, GuestServices svc) throws Exception {
         Object singleton = Reflect.getStatic(owner, field);
         Object real = Reflect.call(singleton, "get", new Class<?>[0]); // forces creation
         Class<?> i = Reflect.cls(iface);
-        Object proxy = Proxy.newProxyInstance(i.getClassLoader(), new Class<?>[]{i}, new H(real, guest, host, slot));
+        Object proxy = Proxy.newProxyInstance(i.getClassLoader(), new Class<?>[]{i}, new H(real, guest, host, slot, svc));
         Reflect.set(singleton, "mInstance", proxy);
     }
 
     private static final class H extends Spoof.H {
         final String guest, host;
         final int slot;
-        H(Object real, String guest, String host, int slot) { super(real); this.guest = guest; this.host = host; this.slot = slot; }
+        final GuestServices svc;
+        H(Object real, String guest, String host, int slot, GuestServices svc) { super(real); this.guest = guest; this.host = host; this.slot = slot; this.svc = svc; }
 
         @Override public Object invoke(Object proxy, Method m, Object[] args) throws Throwable {
+            Object handled = svc.handle(m.getName(), args);
+            if (handled != GuestServices.NOT_HANDLED) return handled;
             Object[] a = Spoof.pkgArgs(args, guest, host);
             if (a != null && m.getName().startsWith("startActivit")) {
                 for (int i = 0; i < a.length; i++) {
