@@ -33,6 +33,9 @@ public final class ServiceHooks {
         for (String n : SERVICES) {
             try { wrap(n, guest, host); } catch (Throwable t) { Diag.log(TAG, "skip service " + n + ": " + t, null); }
         }
+        try { hookUriGrants(guest, host); } catch (Throwable t) { Diag.log(TAG, "uri grants: " + t, null); }
+        try { fixStaticService("android.app.NotificationManager", "sService", "android.app.INotificationManager", guest, host); }
+        catch (Throwable t) { Diag.log(TAG, "notification static: " + t, null); }
         try { fixWindowStatics(guest, host); } catch (Throwable t) { Diag.log(TAG, "window statics: " + t, null); }
     }
 
@@ -55,6 +58,22 @@ public final class ServiceHooks {
                     try { return m.invoke(real, a); } catch (InvocationTargetException e) { throw e.getCause(); }
                 });
         cache.put(name, fake);
+    }
+
+    /** ContentResolver.getPersistedUriPermissions etc. go through UriGrantsManager's singleton (API 29+). */
+    private static void hookUriGrants(String guest, String host) throws Exception {
+        if (android.os.Build.VERSION.SDK_INT < 29) return;
+        Object singleton = Reflect.getStatic(Reflect.cls("android.app.UriGrantsManager"), "IUriGrantsManagerSingleton");
+        Object real = Reflect.call(singleton, "get", new Class<?>[0]);
+        if (real == null || Proxy.isProxyClass(real.getClass())) return;
+        Reflect.set(singleton, "mInstance", proxyFor(Reflect.cls("android.app.IUriGrantsManager"), real, guest, host));
+    }
+
+    /** A static service field that may already hold the real binder from before our hooks ran. */
+    private static void fixStaticService(String owner, String field, String iface, String guest, String host) throws Exception {
+        Class<?> c = Reflect.cls(owner);
+        Object v = Reflect.getStatic(c, field);
+        if (v != null && !Proxy.isProxyClass(v.getClass())) Reflect.setStatic(c, field, proxyFor(Reflect.cls(iface), v, guest, host));
     }
 
     /** WindowManagerGlobal may already hold real binders from before our hooks ran. */
