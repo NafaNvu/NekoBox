@@ -24,11 +24,7 @@ public final class GuestInstaller {
 
     public static GuestApp installFromInstalled(Context c, String pkg) throws Exception {
         ApplicationInfo ai = c.getPackageManager().getApplicationInfo(pkg, 0);
-        if (ai.splitSourceDirs != null && ai.splitSourceDirs.length > 0) {
-            // Only base.apk is copied; apps that need splits will most likely crash.
-            android.util.Log.w("NEKO", pkg + " uses split APKs; only the base APK is imported");
-        }
-        return installApk(c, new File(ai.sourceDir), false);
+        return installApk(c, new File(ai.sourceDir), ai.splitSourceDirs, ai.splitNames);
     }
 
     public static GuestApp installFromFile(Context c, File apk) throws Exception { return installApk(c, apk, null, null); }
