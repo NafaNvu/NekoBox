@@ -52,7 +52,9 @@ public final class ServiceHooks {
         Class<?> iface = Class.forName(desc);
         Class<?> stub = Class.forName(desc + "$Stub");
         Object realIface = stub.getMethod("asInterface", IBinder.class).invoke(null, real);
-        final Object proxy = proxyFor(iface, realIface, guest, host);
+        final Object proxy = name.equals("account")
+                ? Proxy.newProxyInstance(iface.getClassLoader(), new Class<?>[]{iface}, new AccountHook(realIface, guest, host))
+                : proxyFor(iface, realIface, guest, host);
         IBinder fake = (IBinder) Proxy.newProxyInstance(IBinder.class.getClassLoader(), new Class<?>[]{IBinder.class},
                 (p, m, a) -> {
                     if ("queryLocalInterface".equals(m.getName()) && a != null && desc.equals(a[0])) return proxy;
