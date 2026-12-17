@@ -127,7 +127,14 @@ final class GuestInstallerHook extends Spoof.H {
                         Object bridge = fb.getConstructor().newInstance();
                         fb.getMethod("setTargetFile", java.io.FileDescriptor.class).invoke(bridge, fd);
                         ((Thread) bridge).start();
-                        return fb.getMethod("getClientSocket").invoke(bridge);
+                        Object sock = fb.getMethod("getClientSocket").invoke(bridge);
+                        if (sock instanceof java.io.FileDescriptor) {
+                            // On this Android the bridge hands out a raw FileDescriptor; PackageInstallerSession wraps it.
+                            java.lang.reflect.Constructor<ParcelFileDescriptor> c = ParcelFileDescriptor.class.getDeclaredConstructor(java.io.FileDescriptor.class);
+                            c.setAccessible(true);
+                            return c.newInstance((java.io.FileDescriptor) sock);
+                        }
+                        return sock;
                     } catch (Throwable t) {
                         Diag.log(TAG, "FileBridge unavailable, using a plain fd: " + t, null);
                         Os.close(fd);
