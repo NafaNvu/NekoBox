@@ -173,10 +173,10 @@ final class GuestInstallerHook extends Spoof.H {
                         ((Thread) bridge).start();
                         Object sock = fb.getMethod("getClientSocket").invoke(bridge);
                         if (sock instanceof java.io.FileDescriptor) {
-                            // On this Android the bridge hands out a raw FileDescriptor; PackageInstallerSession wraps it.
-                            java.lang.reflect.Constructor<ParcelFileDescriptor> c = ParcelFileDescriptor.class.getDeclaredConstructor(java.io.FileDescriptor.class);
-                            c.setAccessible(true);
-                            return c.newInstance((java.io.FileDescriptor) sock);
+                            // The system gives the client a dup'ed copy (separate process). Here both ends share one
+                            // process, and the bridge closes its own fd right after acking CMD_CLOSE, which would abort
+                            // the client's pending read ("read interrupted"). So hand out an independent dup.
+                            return ParcelFileDescriptor.dup((java.io.FileDescriptor) sock);
                         }
                         return sock;
                     } catch (Throwable t) {
