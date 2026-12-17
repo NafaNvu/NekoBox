@@ -103,7 +103,7 @@ public final class GuestInstaller {
         if (pi.activities != null) for (android.content.pm.ActivityInfo a : pi.activities) fix(a.applicationInfo, app);
         if (pi.providers != null) for (android.content.pm.ProviderInfo p : pi.providers) fix(p.applicationInfo, app);
         if (pi.services != null) for (android.content.pm.ServiceInfo sv : pi.services) fix(sv.applicationInfo, app);
-        if (pi.receivers != null) for (ActivityInfo r : pi.receivers) fix(r.applicationInfo, app);
+        if (pi.receivers != null) for (android.content.pm.ActivityInfo r : pi.receivers) fix(r.applicationInfo, app);
         return pi;
     }
 
