@@ -130,6 +130,12 @@ public final class ServiceHooks {
         Handler(Object real, String guest, String host) { super(real); this.guest = guest; this.host = host; }
 
         @Override public Object invoke(Object proxy, Method m, Object[] args) throws Throwable {
+            String mn = m.getName();
+            if (mn.equals("takePersistableUriPermission") || mn.equals("releasePersistableUriPermission")) return null;
+            if (MediaVirtual.wants(args)) {
+                Object r = MediaVirtual.handle(m, args);
+                if (r != GuestServices.NOT_HANDLED) return r;
+            }
             if (args != null && (m.getName().equals("schedule") || m.getName().equals("enqueue"))) {
                 for (Object a : args) {
                     if (a instanceof android.app.job.JobInfo) {

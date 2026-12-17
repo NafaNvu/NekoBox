@@ -29,7 +29,7 @@ public final class GuestInstaller {
 
     public static GuestApp installFromFile(Context c, File apk) throws Exception { return installApk(c, apk, null, null); }
 
-    private static GuestApp installApk(Context c, File src, String[] splitSrc, String[] splitNames) throws Exception {
+    public static GuestApp installApk(Context c, File src, String[] splitSrc, String[] splitNames) throws Exception {
         BoxCore core = BoxCore.get();
         PackageManager pm = c.getPackageManager();
         PackageInfo pi = pm.getPackageArchiveInfo(src.getPath(), PackageManager.GET_ACTIVITIES | PackageManager.GET_META_DATA);
@@ -170,6 +170,26 @@ public final class GuestInstaller {
                         if (a != null) out.put(a, svc);
                     }
                 } else if (ev == XmlResourceParser.END_TAG && p.getName().equals("service")) svc = null;
+            }
+        }
+        return out;
+    }
+
+    /** action -> component classes, from the manifest's <tag> intent-filters (tag: "service" or "receiver"). */
+    public static java.util.Map<String, java.util.List<String>> componentActions(String apk, String pkg, String tag) throws Exception {
+        java.util.Map<String, java.util.List<String>> out = new java.util.HashMap<>();
+        AssetManager am = AssetManager.class.getDeclaredConstructor().newInstance();
+        int cookie = (Integer) AssetManager.class.getMethod("addAssetPath", String.class).invoke(am, apk);
+        try (XmlResourceParser p = am.openXmlResourceParser(cookie, "AndroidManifest.xml")) {
+            String cur = null;
+            for (int ev = p.getEventType(); ev != XmlResourceParser.END_DOCUMENT; ev = p.next()) {
+                if (ev == XmlResourceParser.START_TAG) {
+                    if (p.getName().equals(tag)) cur = qualify(pkg, p.getAttributeValue(ANDROID_NS, "name"));
+                    else if (cur != null && p.getName().equals("action")) {
+                        String a = p.getAttributeValue(ANDROID_NS, "name");
+                        if (a != null) out.computeIfAbsent(a, k -> new java.util.ArrayList<>()).add(cur);
+                    }
+                } else if (ev == XmlResourceParser.END_TAG && p.getName().equals(tag)) cur = null;
             }
         }
         return out;

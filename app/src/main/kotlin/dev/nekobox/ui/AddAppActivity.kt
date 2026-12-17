@@ -17,6 +17,15 @@ class AddAppActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         title = "Add app to sandbox"
+        // An app inside the sandbox asked to install an APK: install it into NekoBox, not into the phone.
+        intent.getStringExtra("apk_path")?.let { path ->
+            setContentView(android.widget.TextView(this).apply { text = "Installing into NekoBox..."; textSize = 18f; setPadding(dp(24), dp(24), dp(24), dp(24)) })
+            background({ val f = File(path); try { GuestInstaller.installFromFile(this, f) } finally { f.delete() } }) { err ->
+                toast(if (err == null) "Installed in NekoBox" else "Install failed: ${err.message}")
+                finish()
+            }
+            return
+        }
         val pm = packageManager
         val installed = pm.getInstalledApplications(0)
             .filter { it.flags and ApplicationInfo.FLAG_SYSTEM == 0 && it.packageName != packageName }
