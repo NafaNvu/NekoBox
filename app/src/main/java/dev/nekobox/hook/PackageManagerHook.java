@@ -37,6 +37,17 @@ public final class PackageManagerHook {
 
         @Override public Object invoke(Object proxy, Method m, Object[] args) throws Throwable {
             String n = m.getName();
+            // Guest and host share one uid: apps (microG's service broker, for one) verify that a calling package
+            // name belongs to the caller's uid via getPackagesForUid, so the guest's name must be in that list.
+            if (n.equals("getPackagesForUid") && args != null && args.length > 0 && args[0] instanceof Integer
+                    && (Integer) args[0] == android.os.Process.myUid()) {
+                String[] r = (String[]) Spoof.invokeReal(real, m, args);
+                if (r == null) return new String[]{app.pkg};
+                for (String x : r) if (app.pkg.equals(x)) return r;
+                String[] out = java.util.Arrays.copyOf(r, r.length + 1);
+                out[r.length] = app.pkg;
+                return out;
+            }
             if (args != null && args.length > 0) {
                 if (args[0] instanceof ComponentName && app.pkg.equals(((ComponentName) args[0]).getPackageName())) {
                     ComponentName cn = (ComponentName) args[0];
