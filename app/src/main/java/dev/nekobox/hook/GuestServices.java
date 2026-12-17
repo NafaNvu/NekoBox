@@ -184,9 +184,13 @@ public final class GuestServices {
         if (c != null) {
             if (c.getPackageName().equals(host.getPackageName())) return null;
             cls = c.getClassName(); // other package names are fine: only classes the guest declares are handled below
-        } else if (it.getAction() != null && (it.getPackage() == null || app.pkg.equals(it.getPackage()))) {
+        } else if (it.getAction() != null && (it.getPackage() == null || app.pkg.equals(it.getPackage()) || isGoogleName(it.getPackage()))) {
+            // microG installed in the sandbox plays the role of com.google.android.gms: intents addressed to the
+            // Google package must be answered by the guest's own service, not by the phone's real Play Services.
             if (actions == null) actions = GuestInstaller.serviceActions(app.apk(), app.pkg);
             cls = actions.get(it.getAction());
+            if (cls == null && it.getPackage() != null && !app.pkg.equals(it.getPackage()))
+                Diag.log(TAG, "no guest service for " + it.getAction() + " (pkg " + it.getPackage() + "); the system will answer", null);
         }
         if (cls == null) return null;
         Rec r = byName.get(cls);
@@ -205,6 +209,8 @@ public final class GuestServices {
         }
         return null; // not declared by the guest: let the system answer
     }
+
+    private static boolean isGoogleName(String pkg) { return pkg != null && pkg.startsWith("com.google."); }
 
     private static Intent intent(Object[] args) {
         if (args != null) for (Object a : args) if (a instanceof Intent) return (Intent) a;
