@@ -47,6 +47,8 @@ public final class ActivityManagerHook {
         H(Object real, String guest, String host, int slot, GuestServices svc) { super(real); this.guest = guest; this.host = host; this.slot = slot; this.svc = svc; }
 
         @Override public Object invoke(Object proxy, Method m, Object[] args) throws Throwable {
+            if (m.getName().equals("checkPermission") && args != null && args.length > 0 && args[0] instanceof String
+                    && ((String) args[0]).endsWith(".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")) return 0; // PERMISSION_GRANTED
             Object handled = svc.handle(m.getName(), args);
             if (handled != GuestServices.NOT_HANDLED) return handled;
             Object[] a = Spoof.pkgArgs(args, guest, host);

@@ -130,6 +130,16 @@ public final class ServiceHooks {
         Handler(Object real, String guest, String host) { super(real); this.guest = guest; this.host = host; }
 
         @Override public Object invoke(Object proxy, Method m, Object[] args) throws Throwable {
+            if (args != null && (m.getName().equals("schedule") || m.getName().equals("enqueue"))) {
+                for (Object a : args) {
+                    if (a instanceof android.app.job.JobInfo) {
+                        android.content.ComponentName c = ((android.app.job.JobInfo) a).getService();
+                        // The system has no such JobService. Report success: libraries like WorkManager
+                        // also run unconstrained work in-process while the app is alive.
+                        if (c != null && guest.equals(c.getPackageName())) return 1; // RESULT_SUCCESS
+                    }
+                }
+            }
             Object res = Spoof.invokeReal(real, m, Spoof.pkgArgs(args, guest, host));
             // IWindowManager.openSession returns the per-process IWindowSession: wrap it too.
             if (res != null && m.getName().equals("openSession") && m.getReturnType().isInterface())
