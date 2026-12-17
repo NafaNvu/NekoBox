@@ -14,6 +14,8 @@ import dev.nekobox.core.Diag
 /** Shows the in-app log (hook errors and crashes of sandboxed apps). Copy it when reporting a bug. */
 class LogActivity : Activity() {
     private lateinit var text: TextView
+    /** null = NekoBox's own log; otherwise a logcat filter spec (system log of all NekoBox processes, incl. sandboxed apps). */
+    private var mode: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,7 +34,9 @@ class LogActivity : Activity() {
         add("Share") {
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text.text.toString()), "Share log"))
         }
-        add("Clear") { Diag.clear(); load() }
+        add("Clear") { Diag.clear(); mode = null; load() }
+        add("Logcat") { mode = "*:W"; load() }
+        add("Logcat+") { mode = "*:I"; load() }
         col.addView(bar)
         text = TextView(this).apply { typeface = Typeface.MONOSPACE; textSize = 11f; setTextIsSelectable(true) }
         col.addView(text)
@@ -41,7 +45,22 @@ class LogActivity : Activity() {
     override fun onResume() { super.onResume(); load() }
 
     private fun load() {
-        val s = "NekoBox build ${dev.nekobox.BuildConfig.BUILD_ID}\n" + Diag.read()
-        text.text = if (s.isEmpty()) "(log is empty)" else s
+        val head = "NekoBox build ${dev.nekobox.BuildConfig.BUILD_ID}\n"
+        val m = mode
+        if (m == null) {
+            val s = head + Diag.read()
+            text.text = if (s.isEmpty()) "(log is empty)" else s
+            return
+        }
+        text.text = head + "(reading logcat...)"
+        Thread {
+            val out = try {
+                val p = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "time", "-t", "4000", m))
+                val lines = p.inputStream.bufferedReader().readLines()
+                    .filter { !it.contains("Unsafe;") && !it.contains("hiddenapi", true) }
+                lines.takeLast(1500).joinToString("\n")
+            } catch (t: Throwable) { "logcat failed: $t" }
+            runOnUiThread { if (mode == m) text.text = head + "[logcat $m]\n" + out }
+        }.start()
     }
 }
