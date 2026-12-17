@@ -115,10 +115,24 @@ final class GuestInstallerHook extends Spoof.H {
                 case "asBinder": return binder;
                 case "openWrite": {
                     File f = new File(dir, safe((String) a[0]));
-                    ParcelFileDescriptor pfd = ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_WRITE | ParcelFileDescriptor.MODE_CREATE);
+                    java.io.FileDescriptor fd = Os.open(f.getPath(), OsConstants.O_RDWR | OsConstants.O_CREAT, 0644);
                     long off = (Long) a[1];
-                    if (off > 0) Os.lseek(pfd.getFileDescriptor(), off, OsConstants.SEEK_SET);
-                    return pfd;
+                    if (off > 0) Os.lseek(fd, off, OsConstants.SEEK_SET);
+                    try {
+                        // PackageInstaller.Session talks to a FileBridge socket (write/fsync/close commands):
+                        // run the framework's own bridge server on our staging file.
+                        Class<?> fb = Class.forName("com.android.internal.os.FileBridge");
+                        Object bridge = fb.getConstructor().newInstance();
+                        fb.getMethod("setTargetFile", java.io.FileDescriptor.class).invoke(bridge, fd);
+                        ((Thread) bridge).start();
+                        return fb.getMethod("getClientSocket").invoke(bridge);
+                    } catch (Throwable t) {
+                        Diag.log(TAG, "FileBridge unavailable, using a plain fd: " + t, null);
+                        Os.close(fd);
+                        ParcelFileDescriptor pfd = ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_WRITE | ParcelFileDescriptor.MODE_CREATE);
+                        if (off > 0) Os.lseek(pfd.getFileDescriptor(), off, OsConstants.SEEK_SET);
+                        return pfd;
+                    }
                 }
                 case "write": {
                     File f = new File(dir, safe((String) a[0]));
