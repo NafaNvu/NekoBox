@@ -31,6 +31,7 @@ final class GuestInstallerHook extends Spoof.H {
     private static final String TAG = "NEKO.PkgInstaller";
     private static final Map<Integer, File> SESSIONS = new HashMap<>();
     private static int nextId = 900000;
+    private static final List<Object> CALLBACKS = new ArrayList<>();
 
     private final Context host;
     private final String guest, hostPkg;
@@ -53,7 +54,21 @@ final class GuestInstallerHook extends Spoof.H {
 
     @Override public Object invoke(Object proxy, Method m, Object[] args) throws Throwable {
         String n = m.getName();
+        Diag.log(TAG, "installer." + n, null);
         switch (n) {
+            case "registerCallback": {
+                if (args != null && args.length > 0 && args[0] != null) synchronized (CALLBACKS) { CALLBACKS.add(args[0]); }
+                return null;
+            }
+            case "unregisterCallback": {
+                if (args != null && args.length > 0) synchronized (CALLBACKS) { CALLBACKS.remove(args[0]); }
+                return null;
+            }
+            case "getMySessions": case "getAllSessions": {
+                List<Object> infos = new ArrayList<>();
+                synchronized (SESSIONS) { for (int id : SESSIONS.keySet()) { Object i = info(id); if (i != null) infos.add(i); } }
+                return Class.forName("android.content.pm.ParceledListSlice").getConstructor(List.class).newInstance(infos);
+            }
             case "createSession": {
                 int id;
                 synchronized (SESSIONS) {
@@ -62,6 +77,8 @@ final class GuestInstallerHook extends Spoof.H {
                     d.mkdirs();
                     SESSIONS.put(id, d);
                 }
+                notifyCallbacks("onSessionCreated", id);
+                notifyCallbacks("onSessionActiveChanged", id, true);
                 return id;
             }
             case "openSession": {
@@ -76,7 +93,7 @@ final class GuestInstallerHook extends Spoof.H {
             }
             case "getSessionInfo": {
                 boolean ours; synchronized (SESSIONS) { ours = SESSIONS.containsKey((Integer) args[0]); }
-                if (ours) return null;
+                if (ours) return info((Integer) args[0]);
                 break;
             }
             case "uninstall": {
@@ -98,6 +115,32 @@ final class GuestInstallerHook extends Spoof.H {
         return Spoof.invokeReal(real, m, Spoof.pkgArgs(args, guest, hostPkg));
     }
 
+    private static void notifyCallbacks(String method, Object... a) {
+        List<Object> cbs; synchronized (CALLBACKS) { cbs = new ArrayList<>(CALLBACKS); }
+        for (Object cb : cbs) {
+            for (Method m : cb.getClass().getMethods()) {
+                if (!m.getName().equals(method) || m.getParameterTypes().length != a.length) continue;
+                try { m.invoke(cb, a); } catch (Throwable t) { Diag.log(TAG, "callback " + method + ": " + t, null); }
+                break;
+            }
+        }
+    }
+
+    private Object info(int id) {
+        try {
+            java.lang.reflect.Constructor<PackageInstaller.SessionInfo> c = PackageInstaller.SessionInfo.class.getDeclaredConstructor();
+            c.setAccessible(true);
+            PackageInstaller.SessionInfo si = c.newInstance();
+            String[] names = {"sessionId", "installerPackageName", "active", "progress", "mode"};
+            Object[] vals = {id, guest, true, 0f, 1};
+            for (int i = 0; i < names.length; i++) {
+                try { java.lang.reflect.Field f = PackageInstaller.SessionInfo.class.getDeclaredField(names[i]); f.setAccessible(true); f.set(si, vals[i]); }
+                catch (Throwable ignored) {}
+            }
+            return si;
+        } catch (Throwable t) { Diag.log(TAG, "SessionInfo: " + t, null); return null; }
+    }
+
     private static Intent status(int code, String msg, String pkg, int session) {
         Intent i = new Intent();
         i.putExtra(PackageInstaller.EXTRA_STATUS, code);
@@ -111,6 +154,7 @@ final class GuestInstallerHook extends Spoof.H {
         Class<?> iface = Class.forName("android.content.pm.IPackageInstallerSession");
         final Binder binder = new Binder();
         return Proxy.newProxyInstance(iface.getClassLoader(), new Class<?>[]{iface}, (p, m, a) -> {
+            if (!m.getName().equals("asBinder")) Diag.log(TAG, "session" + id + "." + m.getName(), null);
             switch (m.getName()) {
                 case "asBinder": return binder;
                 case "openWrite": {
@@ -157,7 +201,7 @@ final class GuestInstallerHook extends Spoof.H {
                 case "openRead": return ParcelFileDescriptor.open(new File(dir, safe((String) a[0])), ParcelFileDescriptor.MODE_READ_ONLY);
                 case "getNames": { String[] n = dir.list(); return n == null ? new String[0] : n; }
                 case "removeSplit": new File(dir, safe((String) a[0])).delete(); return null;
-                case "abandon": synchronized (SESSIONS) { SESSIONS.remove(id); } deleteRec(dir); return null;
+                case "abandon": synchronized (SESSIONS) { SESSIONS.remove(id); } deleteRec(dir); notifyCallbacks("onSessionFinished", id, false); return null;
                 case "commit": {
                     IntentSender s = null;
                     for (Object x : a) if (x instanceof IntentSender) s = (IntentSender) x;
@@ -186,9 +230,12 @@ final class GuestInstallerHook extends Spoof.H {
                 GuestApp g = GuestInstaller.installApk(host, base, sp, names);
                 Diag.i(TAG, "session " + id + " installed into NekoBox: " + g.pkg);
                 result = status(PackageInstaller.STATUS_SUCCESS, "INSTALL_SUCCEEDED", g.pkg, id);
+                notifyCallbacks("onSessionProgressChanged", id, 1f);
+                notifyCallbacks("onSessionFinished", id, true);
             } catch (Throwable t) {
                 Diag.e(TAG, "session " + id + " failed", t);
                 result = status(PackageInstaller.STATUS_FAILURE, String.valueOf(t.getMessage()), null, id);
+                notifyCallbacks("onSessionFinished", id, false);
             } finally {
                 synchronized (SESSIONS) { SESSIONS.remove(id); }
                 deleteRec(dir);
