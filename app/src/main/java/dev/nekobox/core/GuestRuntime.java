@@ -40,6 +40,13 @@ public final class GuestRuntime {
             Diag.e(TAG, "native layer failed; continuing with framework-level redirection only", t);
         }
 
+        // Chromium locks WebView's data directory per process. All guests share NekoBox's data dir,
+        // so a second process using WebView (e.g. microG's login page open in :p0) made every other
+        // guest's WebView fail. Give each guest its own directory.
+        try {
+            android.webkit.WebView.setDataDirectorySuffix(pkg.replace('.', '_'));
+        } catch (Throwable t) { Diag.log(TAG, "webview suffix: " + t, null); }
+
         try {
             ActivityManagerHook.install(core.context(), app, slot);
             PackageManagerHook.install(core.context(), app, core.hostPackage());
