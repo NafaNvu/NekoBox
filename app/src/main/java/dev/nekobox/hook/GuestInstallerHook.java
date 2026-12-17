@@ -121,7 +121,9 @@ final class GuestInstallerHook extends Spoof.H {
                     try {
                         // PackageInstaller.Session talks to a FileBridge socket (write/fsync/close commands):
                         // run the framework's own bridge server on our staging file.
-                        Class<?> fb = Class.forName("com.android.internal.os.FileBridge");
+                        Class<?> fb;
+                        try { fb = Class.forName("android.os.FileBridge"); }
+                        catch (ClassNotFoundException e1) { fb = Class.forName("com.android.internal.os.FileBridge"); }
                         Object bridge = fb.getConstructor().newInstance();
                         fb.getMethod("setTargetFile", java.io.FileDescriptor.class).invoke(bridge, fd);
                         ((Thread) bridge).start();
