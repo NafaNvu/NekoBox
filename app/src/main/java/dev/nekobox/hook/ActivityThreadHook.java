@@ -128,6 +128,18 @@ public final class ActivityThreadHook {
         }
     }
 
+    /**
+     * Our stand-in process is named "dev.nekobox:pN". Guests expect to run in a process named after their package
+     * (Application.getProcessName(), "main process" checks in many SDKs).
+     */
+    private static void presentAsMainProcess(String pkg) {
+        try {
+            Object at = Reflect.callStatic(Reflect.cls("android.app.ActivityThread"), "currentActivityThread", new Class<?>[0]);
+            Object bound = Reflect.get(at, "mBoundApplication");
+            if (bound != null) Reflect.set(bound, "processName", pkg);
+        } catch (Throwable t) { Diag.log(TAG, "processName: " + t, null); }
+    }
+
     /** Guest native libs may be loaded at any time; re-scan so their file IO is redirected too. */
     private static void rescanNative() {
         try { NativeCore.nativeEnable(); } catch (Throwable ignored) {}
@@ -154,7 +166,7 @@ public final class ActivityThreadHook {
         /** Runs before Application.attachBaseContext: the earliest point where the guest's context is reachable. */
         @Override public Application newApplication(ClassLoader cl, String className, Context context)
                 throws InstantiationException, IllegalAccessException, ClassNotFoundException {
-            if (context != null && app.pkg.equals(context.getPackageName())) fixContext(context, host);
+            if (context != null && app.pkg.equals(context.getPackageName())) { fixContext(context, host); presentAsMainProcess(app.pkg); }
             return super.newApplication(cl, className, context);
         }
 

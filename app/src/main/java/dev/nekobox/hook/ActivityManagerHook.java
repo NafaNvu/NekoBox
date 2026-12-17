@@ -71,6 +71,14 @@ public final class ActivityManagerHook {
             }
             Object res = Spoof.invokeReal(real, m, a);
             GuestBroadcasts.after(m.getName(), a, res);
+            if (res instanceof java.util.List && m.getName().equals("getRunningAppProcesses")) {
+                for (Object o : (java.util.List<?>) res) {
+                    if (o instanceof ActivityManager.RunningAppProcessInfo) {
+                        ActivityManager.RunningAppProcessInfo pi = (ActivityManager.RunningAppProcessInfo) o;
+                        if (pi.pid == android.os.Process.myPid()) { pi.processName = guest; pi.pkgList = new String[]{guest}; }
+                    }
+                }
+            }
             if (res != null && m.getName().equals("getContentProvider")) ProviderHook.wrapHolder(res, guest, host);
             return res;
         }

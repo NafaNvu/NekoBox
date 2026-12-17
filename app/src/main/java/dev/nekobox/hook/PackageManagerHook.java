@@ -43,10 +43,11 @@ public final class PackageManagerHook {
                     && (Integer) args[0] == android.os.Process.myUid()) {
                 String[] r = (String[]) Spoof.invokeReal(real, m, args);
                 if (r == null) return new String[]{app.pkg};
-                for (String x : r) if (app.pkg.equals(x)) return r;
-                String[] out = java.util.Arrays.copyOf(r, r.length + 1);
-                out[r.length] = app.pkg;
-                return out;
+                // Callers that take "the" package of a uid take the first one: that must be the guest.
+                java.util.List<String> l = new java.util.ArrayList<>();
+                l.add(app.pkg);
+                for (String x : r) if (!app.pkg.equals(x)) l.add(x);
+                return l.toArray(new String[0]);
             }
             if (args != null && args.length > 0) {
                 if (args[0] instanceof ComponentName && app.pkg.equals(((ComponentName) args[0]).getPackageName())) {
