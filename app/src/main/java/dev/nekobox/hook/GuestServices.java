@@ -182,8 +182,8 @@ public final class GuestServices {
         String cls = null;
         ComponentName c = it.getComponent();
         if (c != null) {
-            if (!app.pkg.equals(c.getPackageName())) return null;
-            cls = c.getClassName();
+            if (c.getPackageName().equals(host.getPackageName())) return null;
+            cls = c.getClassName(); // other package names are fine: only classes the guest declares are handled below
         } else if (it.getAction() != null && (it.getPackage() == null || app.pkg.equals(it.getPackage()))) {
             if (actions == null) actions = GuestInstaller.serviceActions(app.apk(), app.pkg);
             cls = actions.get(it.getAction());

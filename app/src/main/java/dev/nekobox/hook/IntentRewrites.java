@@ -13,6 +13,25 @@ final class IntentRewrites {
     private static final String TAG = "NEKO.Rewrite";
     private IntentRewrites() {}
 
+    /**
+     * Apps sometimes name their own components with a package other than the one they are installed under
+     * (microG hard-codes com.google.android.gms). If the class is declared by the guest, point it at the guest.
+     */
+    static Intent toGuest(Intent it, Context host, dev.nekobox.core.GuestApp app) {
+        android.content.ComponentName c = it.getComponent();
+        if (c == null || app == null || app.pkg.equals(c.getPackageName()) || host.getPackageName().equals(c.getPackageName())) return null;
+        android.content.pm.PackageInfo pi = dev.nekobox.core.GuestInstaller.packageInfo(host, app, 0);
+        if (pi == null || pi.activities == null) return null;
+        for (android.content.pm.ActivityInfo ai : pi.activities) {
+            if (ai.name.equals(c.getClassName())) {
+                Intent n = new Intent(it);
+                n.setComponent(new android.content.ComponentName(app.pkg, ai.name));
+                return n;
+            }
+        }
+        return null;
+    }
+
     static Intent rewrite(Intent it, Context host) {
         String act = it.getAction();
         if (act == null || it.getComponent() != null) return null;

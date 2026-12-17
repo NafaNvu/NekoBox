@@ -37,6 +37,8 @@ final class GuestBroadcasts {
 
     static void init(GuestApp a, Context h) { app = a; host = h; }
 
+    static GuestApp app() { return app; }
+
     private static boolean implementsName(Class<?> c, String name) {
         for (; c != null; c = c.getSuperclass()) {
             for (Class<?> i : c.getInterfaces()) if (i.getName().equals(name) || implementsName(i, name)) return true;

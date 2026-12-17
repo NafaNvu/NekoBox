@@ -61,6 +61,8 @@ public final class ActivityManagerHook {
                     if (a[i] instanceof Intent) {
                         Intent rw = IntentRewrites.rewrite((Intent) a[i], hostCtx);
                         if (rw != null) { a[i] = rw; continue; }
+                        Intent alias = IntentRewrites.toGuest((Intent) a[i], hostCtx, GuestBroadcasts.app());
+                        if (alias != null) a[i] = alias;
                         Intent it = (Intent) a[i];
                         ComponentName c = it.getComponent();
                         if (c != null && guest.equals(c.getPackageName())) a[i] = ProxyActivity.wrap(host, slot, guest, it);
