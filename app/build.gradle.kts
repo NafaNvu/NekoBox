@@ -13,6 +13,7 @@ android {
         targetSdk = 30       // same as the original BlackBox; keeps MANAGE_EXTERNAL_STORAGE simple
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("String", "BUILD_ID", "\"${System.getenv("GITHUB_SHA")?.take(7) ?: "local"}\"")
         ndk { abiFilters += "arm64-v8a" }   // 64-bit only, like BlackBox64
     }
 
@@ -26,6 +27,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    buildFeatures { buildConfig = true }
     sourceSets["main"].java.srcDirs("src/main/java", "src/main/kotlin")
     packaging { jniLibs { useLegacyPackaging = true } }
 }

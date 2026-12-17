@@ -41,7 +41,7 @@ class LogActivity : Activity() {
     override fun onResume() { super.onResume(); load() }
 
     private fun load() {
-        val s = Diag.read()
+        val s = "NekoBox build ${dev.nekobox.BuildConfig.BUILD_ID}\n" + Diag.read()
         text.text = if (s.isEmpty()) "(log is empty)" else s
     }
 }

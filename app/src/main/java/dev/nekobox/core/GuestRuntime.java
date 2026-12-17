@@ -23,6 +23,7 @@ public final class GuestRuntime {
         if (app == null) { Diag.log(TAG, "slot " + slot + " has no owner; staying a plain process", null); return; }
 
         Reflect.exemptHiddenApis();
+        Diag.i(TAG, "NekoBox build " + dev.nekobox.BuildConfig.BUILD_ID + " (" + pkg + ")");
 
         File vroot = core.virtualRoot(pkg);
         new File(vroot, "data").mkdirs();
