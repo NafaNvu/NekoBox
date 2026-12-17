@@ -82,7 +82,11 @@ public final class PackageManagerHook {
                     }
                 }
             }
-            return Spoof.invokeReal(real, m, Spoof.pkgArgs(args, app.pkg, hostPkg));
+            Object res = Spoof.invokeReal(real, m, Spoof.pkgArgs(args, app.pkg, hostPkg));
+            // IPackageInstaller also checks the caller's package name: give it the same spoofing.
+            if (res != null && n.equals("getPackageInstaller") && m.getReturnType().isInterface() && !Proxy.isProxyClass(res.getClass()))
+                return ServiceHooks.proxyFor(m.getReturnType(), res, app.pkg, hostPkg);
+            return res;
         }
 
         private PackageInfo microG(String pkg) {
