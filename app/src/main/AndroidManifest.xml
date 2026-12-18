@@ -120,6 +120,7 @@
         <activity android:name="dev.nekobox.ui.FakeLocationActivity" android:exported="false" />
         <activity android:name="dev.nekobox.ui.GmsManagerActivity" android:exported="false" />
         <activity android:name="dev.nekobox.ui.XposedActivity" android:exported="false" />
+        <activity android:name="dev.nekobox.ui.AppearanceActivity" android:exported="false" />
         <activity android:name="dev.nekobox.ui.LogActivity" android:exported="false" />
         <activity android:name="dev.nekobox.ui.PickerActivity" android:exported="false" />
 

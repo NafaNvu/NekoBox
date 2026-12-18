@@ -14,7 +14,7 @@ import dev.nekobox.core.BoxCore
 import dev.nekobox.nativebridge.NativeCore
 
 /** How much of the phone's real shared storage the guest can see. Its private data is always virtual. */
-class StorageSettingsActivity : Activity() {
+class StorageSettingsActivity : ThemedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val pkg = intent.getStringExtra("pkg") ?: return finish()

@@ -10,7 +10,7 @@ import dev.nekobox.core.BoxCore
 import java.io.File
 
 /** Registers Xposed-API module APKs. Turn Xposed on per app from the main list (long-press). */
-class XposedActivity : Activity() {
+class XposedActivity : ThemedActivity() {
     private val pick = 21
     private lateinit var col: LinearLayout
 

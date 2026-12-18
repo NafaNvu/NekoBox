@@ -24,7 +24,7 @@ fun Activity.sheet(title: String, subtitle: String?, headIcon: Drawable?, items:
     val card = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         background = GradientDrawable().apply {
-            setColor(0xFF1B2540.toInt())
+            setColor(Theme.sheet(this@sheet))
             cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
         }
         setPadding(dp(8), dp(18), dp(8), dp(20))
@@ -39,15 +39,15 @@ fun Activity.sheet(title: String, subtitle: String?, headIcon: Drawable?, items:
         setImageDrawable(headIcon ?: GradientDrawable().apply { setColor(0x44FFFFFF); cornerRadius = dp(12).toFloat() })
     }, LinearLayout.LayoutParams(dp(48), dp(48)))
     val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, 0, 0) }
-    names.addView(TextView(this).apply { text = title; textSize = 18f; setTextColor(Color.WHITE); setSingleLine() })
-    if (subtitle != null) names.addView(TextView(this).apply { text = subtitle; textSize = 12f; setTextColor(0x99FFFFFF.toInt()); setSingleLine() })
+    names.addView(TextView(this).apply { text = title; textSize = 18f; setTextColor(Theme.text(this@sheet)); setSingleLine() })
+    if (subtitle != null) names.addView(TextView(this).apply { text = subtitle; textSize = 12f; setTextColor(Theme.subText(this@sheet)); setSingleLine() })
     head.addView(names)
     card.addView(head)
 
     val tv = TypedValue()
     theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
     for (item in items) {
-        val tint = if (item.danger) 0xFFFF6B6B.toInt() else 0xFF8FB4FF.toInt()
+        val tint = if (item.danger) 0xFFFF6B6B.toInt() else Theme.accent(this)
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -58,7 +58,7 @@ fun Activity.sheet(title: String, subtitle: String?, headIcon: Drawable?, items:
         row.addView(ImageView(this).apply { setImageResource(item.icon); setColorFilter(tint) }, LinearLayout.LayoutParams(dp(24), dp(24)))
         row.addView(TextView(this).apply {
             text = item.label; textSize = 16f
-            setTextColor(if (item.danger) 0xFFFF8A8A.toInt() else Color.WHITE)
+            setTextColor(if (item.danger) 0xFFFF8A8A.toInt() else Theme.text(this@sheet))
             setPadding(dp(18), 0, 0, 0)
         })
         card.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))

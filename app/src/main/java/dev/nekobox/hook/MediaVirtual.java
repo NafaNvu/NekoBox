@@ -151,7 +151,7 @@ final class MediaVirtual {
     }
 
     /** Selection/args from either a legacy (String, String[]) pair or an extras Bundle, starting at idx. */
-    private static Object[] selAt(Object[] args, int idx) {
+    static Object[] selAt(Object[] args, int idx) {
         Object x = idx < args.length ? args[idx] : null;
         if (x instanceof Bundle) {
             Bundle b = (Bundle) x;

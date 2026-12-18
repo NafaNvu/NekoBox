@@ -138,6 +138,10 @@ public final class ServiceHooks {
                 Object r = MediaVirtual.handle(m, args);
                 if (r != GuestServices.NOT_HANDLED) return r;
             }
+            if (DownloadVirtual.wants(args)) {
+                Object r = DownloadVirtual.handle(m, args);
+                if (r != GuestServices.NOT_HANDLED) return r;
+            }
             if (args != null && (m.getName().equals("schedule") || m.getName().equals("enqueue"))) {
                 for (Object a : args) {
                     if (a instanceof android.app.job.JobInfo) {

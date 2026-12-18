@@ -12,7 +12,7 @@ import android.widget.TextView
 import dev.nekobox.core.Diag
 
 /** Shows the in-app log (hook errors and crashes of sandboxed apps). Copy it when reporting a bug. */
-class LogActivity : Activity() {
+class LogActivity : ThemedActivity() {
     private lateinit var text: TextView
     /** null = NekoBox's own log; otherwise a logcat filter spec (system log of all NekoBox processes, incl. sandboxed apps). */
     private var mode: String? = null

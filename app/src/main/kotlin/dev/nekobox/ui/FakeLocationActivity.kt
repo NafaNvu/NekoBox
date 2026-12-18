@@ -7,7 +7,7 @@ import android.widget.EditText
 import android.widget.Switch
 import dev.nekobox.core.BoxCore
 
-class FakeLocationActivity : Activity() {
+class FakeLocationActivity : ThemedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val pkg = intent.getStringExtra("pkg") ?: return finish()

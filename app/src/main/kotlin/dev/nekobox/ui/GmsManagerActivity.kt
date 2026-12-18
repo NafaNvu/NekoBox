@@ -10,7 +10,7 @@ import dev.nekobox.core.GuestInstaller
 import java.io.File
 
 /** microG manager: install microG into the sandbox in place of Google Play services. */
-class GmsManagerActivity : Activity() {
+class GmsManagerActivity : ThemedActivity() {
     private lateinit var col: LinearLayout
     private val pick = 31
     private var pickPkg: String? = null
