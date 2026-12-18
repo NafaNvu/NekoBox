@@ -127,6 +127,23 @@ public final class ServiceHooks {
             Reflect.setStatic(wmg, "sWindowManagerService", proxyFor(Reflect.cls("android.view.IWindowManager"), wm, guest, host));
     }
 
+    static Object defaultFor(Class<?> t) {
+        if (t == void.class) return null;
+        if (t == boolean.class) return Boolean.FALSE;
+        if (t == int.class) return 0;
+        if (t == long.class) return 0L;
+        if (t == float.class) return 0f;
+        if (t == double.class) return 0d;
+        if (t == short.class) return (short) 0;
+        if (t == byte.class) return (byte) 0;
+        if (t == char.class) return (char) 0;
+        if (t == int[].class) return new int[0];
+        if (t == long[].class) return new long[0];
+        if (t == String[].class) return new String[0];
+        if (java.util.List.class.isAssignableFrom(t)) return new java.util.ArrayList<>();
+        return null;
+    }
+
     private static final class Handler extends Spoof.H {
         final String guest, host;
         Handler(Object real, String guest, String host) { super(real); this.guest = guest; this.host = host; }
@@ -155,7 +172,17 @@ public final class ServiceHooks {
                     }
                 }
             }
-            Object res = Spoof.invokeReal(real, m, Spoof.pkgArgs(args, guest, host));
+            Object res;
+            try {
+                res = Spoof.invokeReal(real, m, Spoof.pkgArgs(args, guest, host));
+            } catch (SecurityException se) {
+                // Safety net: a guest-package check the rewrite did not cover (ComponentName, Bundle, ...).
+                // Crashing the whole app is worse than a harmless default, so degrade and log it.
+                String msg = String.valueOf(se.getMessage());
+                if (!(msg.contains("does not belong") || msg.contains(guest) || msg.contains("Unknown calling package"))) throw se;
+                Diag.log(TAG, "denied " + m.getDeclaringClass().getSimpleName() + "." + m.getName() + ": " + msg, null);
+                return defaultFor(m.getReturnType());
+            }
             // IWindowManager.openSession returns the per-process IWindowSession: wrap it too.
             if (res != null && m.getName().equals("openSession") && m.getReturnType().isInterface())
                 return proxyFor(m.getReturnType(), res, guest, host);
