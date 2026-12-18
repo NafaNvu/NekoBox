@@ -133,6 +133,9 @@ public final class ServiceHooks {
 
         @Override public Object invoke(Object proxy, Method m, Object[] args) throws Throwable {
             String mn = m.getName();
+            // The guest's widget providers do not exist for the system; the provider ComponentName carries
+            // the guest package, which system_server rejects. Guests have no widgets: report none.
+            if (mn.equals("getAppWidgetIds") && m.getReturnType() == int[].class) return new int[0];
             if (mn.equals("takePersistableUriPermission") || mn.equals("releasePersistableUriPermission")) return null;
             if (MediaVirtual.wants(args)) {
                 Object r = MediaVirtual.handle(m, args);
