@@ -58,6 +58,7 @@ public final class GuestInstaller {
             }
         }
         extractLibs(all, lib);
+        diagDex(pkg, all);
 
         pi.applicationInfo.sourceDir = pi.applicationInfo.publicSourceDir = apk.getPath();
         String label = String.valueOf(pi.applicationInfo.loadLabel(pm));
@@ -67,6 +68,22 @@ public final class GuestInstaller {
         Diag.i("NEKO.Install", pkg + ": base + " + splitPaths.length() + " split(s)");
         core.virtualRoot(pkg).mkdirs();
         return core.registry().get(pkg);
+    }
+
+    /** Logs where an app keeps its code, so "class not found" crashes in split/bundle apps can be traced. */
+    private static void diagDex(String pkg, java.util.List<File> apks) {
+        for (File f : apks) {
+            try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(f)) {
+                int dex = 0;
+                StringBuilder odd = new StringBuilder();
+                for (java.util.Enumeration<? extends java.util.zip.ZipEntry> e = z.entries(); e.hasMoreElements(); ) {
+                    String n = e.nextElement().getName();
+                    if (n.matches("classes\\d*\\.dex")) dex++;
+                    else if ((n.endsWith(".dex") || n.endsWith(".odex") || n.contains("dex")) && odd.length() < 400) odd.append(n).append(' ');
+                }
+                Diag.i("NEKO.Install", pkg + " " + f.getName() + ": classes.dex x" + dex + (odd.length() > 0 ? " other: " + odd : ""));
+            } catch (Throwable t) { Diag.i("NEKO.Install", pkg + " " + f.getName() + ": zip read failed " + t); }
+        }
     }
 
     public static void uninstall(String pkg) {

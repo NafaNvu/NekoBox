@@ -203,6 +203,34 @@ public final class ActivityThreadHook {
             if (app.pkg.equals(a.getPackageName())) rescanNative();
         }
 
+        /**
+         * On a real launch the Application exists before the first Activity is instantiated. ActivityThread only
+         * makes it afterwards for our guests, which breaks apps that install extra dex files in Application
+         * (Facebook Lite's "splitdex"). Create it first.
+         */
+        @Override public Activity newActivity(ClassLoader cl, String className, Intent intent)
+                throws InstantiationException, IllegalAccessException, ClassNotFoundException {
+            try {
+                ComponentName c = intent == null ? null : intent.getComponent();
+                if (c != null && app.pkg.equals(c.getPackageName())) ensureApplication(cl);
+            } catch (Throwable t) { Diag.log(TAG, "early application failed: " + t, null); }
+            return super.newActivity(cl, className, intent);
+        }
+
+        private void ensureApplication(ClassLoader cl) throws Exception {
+            Object at = Reflect.callStatic(Reflect.cls("android.app.ActivityThread"), "currentActivityThread", new Class<?>[0]);
+            Object pkgs = Reflect.get(at, "mPackages");
+            if (!(pkgs instanceof java.util.Map)) return;
+            for (Object ref : new ArrayList<>(((java.util.Map<?, ?>) pkgs).values())) {
+                Object lo = ref instanceof java.lang.ref.WeakReference ? ((java.lang.ref.WeakReference<?>) ref).get() : ref;
+                if (lo == null) continue;
+                String pn = (String) Reflect.call(lo, "getPackageName", new Class<?>[0]);
+                if (!app.pkg.equals(pn)) continue;
+                Reflect.call(lo, "makeApplication", new Class<?>[]{boolean.class, Instrumentation.class}, false, this);
+                return;
+            }
+        }
+
         @Override public void callActivityOnCreate(Activity a, Bundle b) {
             if (app.pkg.equals(a.getPackageName())) { fixContext(a.getBaseContext(), host); rescanNative(); }
             guardedCreate(a, () -> super.callActivityOnCreate(a, b));

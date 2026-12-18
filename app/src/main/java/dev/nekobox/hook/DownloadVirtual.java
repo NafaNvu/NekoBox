@@ -46,7 +46,7 @@ final class DownloadVirtual {
             "control", "status", "lastmod", "notificationpackage", "total_bytes", "current_bytes", "etag", "deleted", "is_public_api",
             "allow_write", "allowed_network_types", "allow_roaming", "is_visible_in_downloads_ui", "bypass_recommended_size_limit",
             "numfailed", "errorMsg", "headers", "cookiedata", "useragent", "referer", "otheruid", "entity", "mediaprovider_uri",
-            "allow_metered", "flags", "scanned"};
+            "allow_metered", "flags", "scanned", "local_filename"};
     private static final Set<String> KNOWN = new HashSet<>();
     private static SQLiteDatabase db;
     private static final Set<Long> CANCELLED = new HashSet<>();
@@ -101,7 +101,7 @@ final class DownloadVirtual {
             switch (c) {
                 case "uri": case "hint": case "_data": case "title": case "description": case "mimetype": case "notificationpackage":
                 case "etag": case "errorMsg": case "headers": case "cookiedata": case "useragent": case "referer": case "entity":
-                case "mediaprovider_uri": sb.append("TEXT"); break;
+                case "mediaprovider_uri": case "local_filename": sb.append("TEXT"); break;
                 default: sb.append("INTEGER");
             }
         }
@@ -362,6 +362,7 @@ final class DownloadVirtual {
             start.put("total_bytes", total);
             start.put("mimetype", mime);
             start.put("_data", visiblePath(out));
+            start.put("local_filename", visiblePath(out));
             synchronized (DownloadVirtual.class) { db().update("downloads", start, "_id=?", new String[]{String.valueOf(id)}); }
             long done = 0, last = 0;
             try (InputStream in = c.getInputStream(); FileOutputStream os = new FileOutputStream(out)) {
