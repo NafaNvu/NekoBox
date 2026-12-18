@@ -123,6 +123,15 @@
         <activity android:name="dev.nekobox.ui.AppearanceActivity" android:exported="false" />
         <activity android:name="dev.nekobox.ui.LogActivity" android:exported="false" />
         <activity android:name="dev.nekobox.ui.PickerActivity" android:exported="false" />
+        <activity android:name="dev.nekobox.ui.SafActivity" android:exported="false" />
+        <provider
+            android:name="dev.nekobox.core.NekoDocuments"
+            android:authorities="dev.nekobox.documents"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter><action android:name="android.content.action.DOCUMENTS_PROVIDER" /></intent-filter>
+        </provider>
 
         <!-- One stand-in activity per guest process slot -->
         <activity

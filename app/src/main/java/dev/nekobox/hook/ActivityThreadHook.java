@@ -143,6 +143,21 @@ public final class ActivityThreadHook {
     /** Guest native libs may be loaded at any time; re-scan so their file IO is redirected too. */
     private static void rescanNative() {
         try { NativeCore.nativeEnable(); } catch (Throwable ignored) {}
+        startRescanLoop();
+    }
+
+    private static volatile boolean rescanLoop;
+    /** WebView/Chromium and other engines dlopen their libraries lazily; keep patching new ones. */
+    private static synchronized void startRescanLoop() {
+        if (rescanLoop) return;
+        rescanLoop = true;
+        Thread t = new Thread(() -> {
+            while (true) {
+                try { Thread.sleep(1500); NativeCore.nativeEnable(); } catch (InterruptedException e) { return; } catch (Throwable ignored) {}
+            }
+        }, "neko-rescan");
+        t.setDaemon(true);
+        t.start();
     }
 
     private static final class BoxInstrumentation extends Instrumentation {

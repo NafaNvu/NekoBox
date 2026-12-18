@@ -51,6 +51,12 @@ final class IntentRewrites {
                 return new Intent().setClassName(host, "dev.nekobox.ui.AddAppActivity").putExtra("apk_path", f.getPath());
             } catch (Throwable t) { Diag.log(TAG, "apk copy failed: " + t, null); return null; }
         }
+        if (act.equals(Intent.ACTION_OPEN_DOCUMENT_TREE) || act.equals(Intent.ACTION_CREATE_DOCUMENT)) {
+            return new Intent().setClassName(host, "dev.nekobox.ui.SafActivity")
+                    .putExtra("action", act)
+                    .putExtra("type", type == null ? "*/*" : type)
+                    .putExtra("name", it.getStringExtra(Intent.EXTRA_TITLE));
+        }
         boolean picker = act.equals(Intent.ACTION_GET_CONTENT) || act.equals(Intent.ACTION_OPEN_DOCUMENT) || act.equals(Intent.ACTION_PICK);
         if (picker) {
             String[] mimes = it.getStringArrayExtra(Intent.EXTRA_MIME_TYPES);

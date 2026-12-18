@@ -114,7 +114,7 @@ pub fn rescan() -> usize {
 #[cfg(target_os = "android")]
 fn lib_allowed(name: &str) -> bool {
     const ALLOW: [&str; 5] = ["libjavacore", "libopenjdk", "libandroid_runtime", "libsqlite", "libandroidfw"];
-    !skip_lib(name) && (ALLOW.iter().any(|s| name.contains(s)) || name.contains("/files/apps/"))
+    !skip_lib(name) && (ALLOW.iter().any(|s| name.contains(s)) || name.contains("/files/apps/") || name.starts_with("/data/"))
 }
 #[cfg(not(target_os = "android"))]
 fn lib_allowed(name: &str) -> bool {
