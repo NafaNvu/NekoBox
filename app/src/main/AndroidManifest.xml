@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <permission android:name="dev.nekobox.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" android:protectionLevel="signature" />
-    <uses-permission android:name="dev.nekobox.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
-    <!-- Guests run under NekoBox's uid, so permissions they use must be declared here. -->
+    <permission android:name="nafa.nekolabs.nekocore.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" android:protectionLevel="signature" />
+    <uses-permission android:name="nafa.nekolabs.nekocore.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
+    <!-- Guests run under NekoCore's uid, so permissions they use must be declared here. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
@@ -100,7 +100,7 @@
 
     <application
         android:name=".proxy.BoxApplication"
-        android:label="NekoBox"
+        android:label="NekoCore"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
@@ -109,24 +109,24 @@
         android:requestLegacyExternalStorage="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
-        <activity android:name="dev.nekobox.ui.MainActivity" android:exported="true">
+        <activity android:name="nafa.nekolabs.nekocore.ui.MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name="dev.nekobox.ui.AddAppActivity" android:exported="false" />
-        <activity android:name="dev.nekobox.ui.StorageSettingsActivity" android:exported="false" />
-        <activity android:name="dev.nekobox.ui.FakeLocationActivity" android:exported="false" />
-        <activity android:name="dev.nekobox.ui.GmsManagerActivity" android:exported="false" />
-        <activity android:name="dev.nekobox.ui.XposedActivity" android:exported="false" />
-        <activity android:name="dev.nekobox.ui.AppearanceActivity" android:exported="false" />
-        <activity android:name="dev.nekobox.ui.LogActivity" android:exported="false" />
-        <activity android:name="dev.nekobox.ui.PickerActivity" android:exported="false" />
-        <activity android:name="dev.nekobox.ui.SafActivity" android:exported="false" />
+        <activity android:name="nafa.nekolabs.nekocore.ui.AddAppActivity" android:exported="false" />
+        <activity android:name="nafa.nekolabs.nekocore.ui.StorageSettingsActivity" android:exported="false" />
+        <activity android:name="nafa.nekolabs.nekocore.ui.FakeLocationActivity" android:exported="false" />
+        <activity android:name="nafa.nekolabs.nekocore.ui.GmsManagerActivity" android:exported="false" />
+        <activity android:name="nafa.nekolabs.nekocore.ui.XposedActivity" android:exported="false" />
+        <activity android:name="nafa.nekolabs.nekocore.ui.AppearanceActivity" android:exported="false" />
+        <activity android:name="nafa.nekolabs.nekocore.ui.LogActivity" android:exported="false" />
+        <activity android:name="nafa.nekolabs.nekocore.ui.PickerActivity" android:exported="false" />
+        <activity android:name="nafa.nekolabs.nekocore.ui.SafActivity" android:exported="false" />
         <provider
-            android:name="dev.nekobox.core.NekoDocuments"
-            android:authorities="dev.nekobox.documents"
+            android:name="nafa.nekolabs.nekocore.core.NekoDocuments"
+            android:authorities="nafa.nekolabs.nekocore.documents"
             android:exported="true"
             android:grantUriPermissions="true"
             android:permission="android.permission.MANAGE_DOCUMENTS">
@@ -138,7 +138,7 @@
             android:name=".proxy.ProxyActivity$P0"
             android:exported="false"
             android:process=":p0"
-            android:taskAffinity="dev.nekobox.p0"
+            android:taskAffinity="nafa.nekolabs.nekocore.p0"
             android:launchMode="standard"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|layoutDirection|fontScale"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
@@ -146,7 +146,7 @@
             android:name=".proxy.ProxyActivity$P1"
             android:exported="false"
             android:process=":p1"
-            android:taskAffinity="dev.nekobox.p1"
+            android:taskAffinity="nafa.nekolabs.nekocore.p1"
             android:launchMode="standard"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|layoutDirection|fontScale"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
@@ -154,7 +154,7 @@
             android:name=".proxy.ProxyActivity$P2"
             android:exported="false"
             android:process=":p2"
-            android:taskAffinity="dev.nekobox.p2"
+            android:taskAffinity="nafa.nekolabs.nekocore.p2"
             android:launchMode="standard"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|layoutDirection|fontScale"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
@@ -162,7 +162,7 @@
             android:name=".proxy.ProxyActivity$P3"
             android:exported="false"
             android:process=":p3"
-            android:taskAffinity="dev.nekobox.p3"
+            android:taskAffinity="nafa.nekolabs.nekocore.p3"
             android:launchMode="standard"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|layoutDirection|fontScale"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
@@ -170,7 +170,7 @@
             android:name=".proxy.ProxyActivity$P4"
             android:exported="false"
             android:process=":p4"
-            android:taskAffinity="dev.nekobox.p4"
+            android:taskAffinity="nafa.nekolabs.nekocore.p4"
             android:launchMode="standard"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|layoutDirection|fontScale"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />

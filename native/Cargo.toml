@@ -2,7 +2,7 @@
 name = "bbcore"
 version = "0.1.0"
 edition = "2021"
-description = "Native core of NekoBox: virtual path mapping + PLT/GOT file-IO hooks"
+description = "Native core of NekoCore: virtual path mapping + PLT/GOT file-IO hooks"
 
 [lib]
 name = "bbcore"

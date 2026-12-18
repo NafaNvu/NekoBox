@@ -1,4 +1,4 @@
-# NekoBox
+# NekoCore
 
 Penulisan ulang konsep BlackBox64 (sandbox / klon aplikasi) dengan **Rust + Java + Kotlin**.
 Ditulis dari analisis `BlackBox64.apk` (manifest, kelas, simbol native). Tidak ada kode asli yang disalin.
@@ -25,7 +25,7 @@ Data privat dan `Android/data|obb|media` **selalu** virtual. Untuk `/sdcard` ada
 * **Isolated**: storage asli tidak terlihat.
 * **Full access**: seluruh `/sdcard` asli.
 
-Di Android 11+ semua mode selain Isolated butuh izin "All files access" untuk NekoBox (ada tombolnya di layar Storage).
+Di Android 11+ semua mode selain Isolated butuh izin "All files access" untuk NekoCore (ada tombolnya di layar Storage).
 
 ## Build
 
@@ -57,7 +57,7 @@ Tes Rust (jalan di Linux biasa, tanpa Android): `cd native && cargo test`.
 
 1. Buat repo baru di GitHub (browser/aplikasi GitHub), lalu unggah **seluruh isi** folder ini (termasuk `.github`).
 2. Buka tab **Actions** → workflow **Build APK** (jalan otomatis tiap push, atau tekan *Run workflow*).
-3. Setelah hijau, buka run-nya → **Artifacts** → unduh `NekoBox-debug-apk` → ekstrak → pasang APK-nya.
+3. Setelah hijau, buka run-nya → **Artifacts** → unduh `NekoCore-debug-apk` → ekstrak → pasang APK-nya.
 4. Kalau merah, buka log langkah yang gagal dan kirim ke saya untuk diperbaiki.
 
 ## microG (pengganti Google Play services)

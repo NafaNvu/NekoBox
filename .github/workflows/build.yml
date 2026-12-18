@@ -43,6 +43,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: NekoBox-debug-apk
+          name: NekoCore-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error

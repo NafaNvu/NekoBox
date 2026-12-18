@@ -8,7 +8,7 @@ fn guest_writes_land_in_virtual_root_and_real_media_passes_through() {
     let vr = root.to_str().unwrap().to_string();
     let mut m = PathMapper::new(Config {
         guest_pkg: "com.game".into(),
-        host_pkg: "dev.nekobox".into(),
+        host_pkg: "nafa.nekolabs.nekocore".into(),
         user: 0,
         virtual_root: vr.clone(),
         mode: SharedMode::Hybrid,

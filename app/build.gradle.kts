@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "dev.nekobox"
+    namespace = "nafa.nekolabs.nekocore"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "dev.nekobox"
+        applicationId = "nafa.nekolabs.nekocore"
         minSdk = 26          // IActivityManagerSingleton hooks assume API 26+
         targetSdk = 30       // same as the original BlackBox; keeps MANAGE_EXTERNAL_STORAGE simple
         versionCode = 1

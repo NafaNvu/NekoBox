@@ -1,6 +1,6 @@
-//! NekoBox native core.
+//! NekoCore native core.
 //!
-//! JNI surface (class `dev.nekobox.nativebridge.NativeCore`):
+//! JNI surface (class `nafa.nekolabs.nekocore.nativebridge.NativeCore`):
 //!   nativeInit(virtualRoot, guestPkg, hostPkg, user, sharedMode, sharedSdcard) -> boolean
 //!   nativeAddPassthrough(relPath), nativeAddRedirect(from, to)
 //!   nativeEnable() -> int          // GOT slots patched
@@ -20,7 +20,7 @@ fn s(env: &mut JNIEnv, j: &JString) -> Option<String> {
 }
 
 #[no_mangle]
-pub extern "system" fn Java_dev_nekobox_nativebridge_NativeCore_nativeInit(
+pub extern "system" fn Java_nafa_nekolabs_nekocore_nativebridge_NativeCore_nativeInit(
     mut env: JNIEnv,
     _c: JClass,
     root: JString,
@@ -48,7 +48,7 @@ pub extern "system" fn Java_dev_nekobox_nativebridge_NativeCore_nativeInit(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_dev_nekobox_nativebridge_NativeCore_nativeAddPassthrough(
+pub extern "system" fn Java_nafa_nekolabs_nekocore_nativebridge_NativeCore_nativeAddPassthrough(
     mut env: JNIEnv,
     _c: JClass,
     rel: JString,
@@ -59,7 +59,7 @@ pub extern "system" fn Java_dev_nekobox_nativebridge_NativeCore_nativeAddPassthr
 }
 
 #[no_mangle]
-pub extern "system" fn Java_dev_nekobox_nativebridge_NativeCore_nativeAddRedirect(
+pub extern "system" fn Java_nafa_nekolabs_nekocore_nativebridge_NativeCore_nativeAddRedirect(
     mut env: JNIEnv,
     _c: JClass,
     from: JString,
@@ -71,12 +71,12 @@ pub extern "system" fn Java_dev_nekobox_nativebridge_NativeCore_nativeAddRedirec
 }
 
 #[no_mangle]
-pub extern "system" fn Java_dev_nekobox_nativebridge_NativeCore_nativeEnable(_e: JNIEnv, _c: JClass) -> jint {
+pub extern "system" fn Java_nafa_nekolabs_nekocore_nativebridge_NativeCore_nativeEnable(_e: JNIEnv, _c: JClass) -> jint {
     hooks::enable() as jint
 }
 
 #[no_mangle]
-pub extern "system" fn Java_dev_nekobox_nativebridge_NativeCore_nativeMapPath(
+pub extern "system" fn Java_nafa_nekolabs_nekocore_nativebridge_NativeCore_nativeMapPath(
     mut env: JNIEnv,
     _c: JClass,
     path: JString,
