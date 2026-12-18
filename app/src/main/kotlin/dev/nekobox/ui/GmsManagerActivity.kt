@@ -66,9 +66,10 @@ class GmsManagerActivity : ThemedActivity() {
         if (requestCode != pick || resultCode != RESULT_OK) return
         background({
             val tmp = File(cacheDir, "import.apk")
-            contentResolver.openInputStream(uri)!!.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
-            val app = GuestInstaller.installFromFile(this, tmp)
-            tmp.delete()
+            val app = try {
+                contentResolver.openInputStream(uri)!!.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+                GuestInstaller.installFromFile(this, tmp)
+            } finally { tmp.delete() }
             if (app.pkg != pickPkg) { GuestInstaller.uninstall(app.pkg); error("That APK is ${app.pkg}, expected $pickPkg") }
         }) { err -> if (err != null) toast(err.message ?: "Failed"); render() }
     }
