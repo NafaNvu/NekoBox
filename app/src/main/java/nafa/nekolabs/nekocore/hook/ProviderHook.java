@@ -88,7 +88,7 @@ public final class ProviderHook {
             EmptyProvider cp = new EmptyProvider();
             cp.attachInfo(ap, info);
             Object holder = Reflect.cls("android.app.ContentProviderHolder").getConstructor(ProviderInfo.class).newInstance(info);
-            Reflect.set(holder, "provider", cp.getIContentProvider());
+            Reflect.set(holder, "provider", Reflect.call(cp, "getIContentProvider", new Class<?>[0]));
             Reflect.set(holder, "noReleaseNeeded", true);
             Diag.e(TAG, "serving empty provider for " + authority, null);
             return holder;
