@@ -153,7 +153,11 @@ public final class ServiceHooks {
             // The guest's widget providers do not exist for the system; the provider ComponentName carries
             // the guest package, which system_server rejects. Guests have no widgets: report none.
             if (mn.equals("getAppWidgetIds") && m.getReturnType() == int[].class) return new int[0];
-            if (mn.equals("takePersistableUriPermission") || mn.equals("releasePersistableUriPermission")) return null;
+            if (UriPerms.handles(m)) {
+                Object r = UriPerms.handle(m, args, guest);
+                if (r != GuestServices.NOT_HANDLED) return r;
+                if (mn.equals("takePersistableUriPermission") || mn.equals("releasePersistableUriPermission")) return null;
+            }
             if (MediaVirtual.wants(args)) {
                 Object r = MediaVirtual.handle(m, args);
                 if (r != GuestServices.NOT_HANDLED) return r;

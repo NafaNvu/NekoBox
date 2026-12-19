@@ -36,6 +36,7 @@ public final class GuestRuntime {
             JSONArray allow = app.passthrough();
             for (int i = 0; i < allow.length(); i++) NativeCore.nativeAddPassthrough(allow.optString(i));
             Diag.i(TAG, pkg + ": native hooks patched slots: " + NativeCore.nativeEnable());
+            Diag.i(TAG, pkg + ": storage = " + core.sharedStorage());
         } catch (Throwable t) {
             Diag.e(TAG, "native layer failed; continuing with framework-level redirection only", t);
         }
