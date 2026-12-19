@@ -124,6 +124,40 @@ public final class GuestInstaller {
         return pi;
     }
 
+    private static final java.util.Map<String, Boolean> HTTP_LEGACY = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** True when the app's manifest declares uses-library org.apache.http.legacy (found by scanning the binary manifest). */
+    static boolean usesHttpLegacy(GuestApp app) {
+        Boolean known = HTTP_LEGACY.get(app.apk());
+        if (known != null) return known;
+        boolean found = false;
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(app.apk())) {
+            java.util.zip.ZipEntry e = z.getEntry("AndroidManifest.xml");
+            if (e != null) {
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                try (java.io.InputStream in = z.getInputStream(e)) {
+                    byte[] buf = new byte[8192];
+                    for (int n; (n = in.read(buf)) > 0; ) bo.write(buf, 0, n);
+                }
+                byte[] b = bo.toByteArray();
+                found = indexOf(b, "org.apache.http.legacy".getBytes(java.nio.charset.StandardCharsets.UTF_16LE)) >= 0
+                        || indexOf(b, "org.apache.http.legacy".getBytes(java.nio.charset.StandardCharsets.UTF_8)) >= 0;
+            }
+        } catch (Throwable ignored) {}
+        HTTP_LEGACY.put(app.apk(), found);
+        Diag.log("NEKO.Install", app.pkg + ": uses-library org.apache.http.legacy = " + found, null);
+        return found;
+    }
+
+    private static int indexOf(byte[] h, byte[] n) {
+        outer:
+        for (int i = 0; i + n.length <= h.length; i++) {
+            for (int j = 0; j < n.length; j++) if (h[i + j] != n[j]) continue outer;
+            return i;
+        }
+        return -1;
+    }
+
     static void fix(ApplicationInfo ai, GuestApp app) {
         BoxCore core = BoxCore.get();
         ai.sourceDir = ai.publicSourceDir = app.apk();
@@ -132,6 +166,12 @@ public final class GuestInstaller {
             ai.splitSourceDirs = sp;
             ai.splitPublicSourceDirs = sp;
             ai.splitNames = app.splitNames();
+        }
+        if (usesHttpLegacy(app)) {
+            // The app asked for the optional Apache HTTP library (it also carries commons-codec). The system
+            // adds it to the class loader for installed apps; archive parsing does not.
+            File legacy = new File("/system/framework/org.apache.http.legacy.jar");
+            if (legacy.isFile()) { try { Reflect.set(ai, "sharedLibraryFiles", new String[]{legacy.getPath()}); } catch (Throwable ignored) {} }
         }
         ai.nativeLibraryDir = app.libDir();
         ai.dataDir = new File(core.virtualRoot(app.pkg), "data").getPath();
