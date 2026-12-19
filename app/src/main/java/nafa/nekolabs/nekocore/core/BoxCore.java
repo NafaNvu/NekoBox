@@ -44,14 +44,52 @@ public final class BoxCore {
 
     /** Everything a guest owns: data/, data_de/, sdcard/. Deleting this wipes the guest. */
     /** The one NekoCore-wide "phone storage" every guest sees as /sdcard (app-specific Android/ dirs stay per-app). */
-    public File sharedStorage() {
-        File d = new File(root, "storage/emulated/" + USER);
-        if (!d.isDirectory()) {
-            d.mkdirs();
-            for (String n : new String[]{"DCIM", "Download", "Pictures", "Movies", "Music", "Documents", "Podcasts", "Ringtones", "Alarms", "Notifications"})
-                new File(d, n).mkdirs();
+    public synchronized File sharedStorage() {
+        if (sharedDir != null) return sharedDir;
+        File legacy = new File(root, "storage/emulated/" + USER);
+        File d = legacy;
+        try {
+            // Android/data/<pkg>/storage/emulated/10: visible to file managers, needs no permission, and is
+            // removed together with the app.
+            File ext = host.getExternalFilesDir(null);
+            File appExt = ext == null ? null : ext.getParentFile();
+            if (appExt != null) {
+                File cand = new File(appExt, "storage/emulated/10");
+                if (cand.isDirectory() || cand.mkdirs()) d = cand;
+            }
+        } catch (Throwable t) { Diag.log("NEKO.Storage", "external storage unavailable: " + t, null); }
+        if (!d.equals(legacy) && legacy.isDirectory()) {
+            String[] have = d.list();
+            if (have == null || have.length == 0) {
+                try { copyTree(legacy, d); deleteTree(legacy); }
+                catch (Throwable t) { Diag.log("NEKO.Storage", "migrating old storage: " + t, null); }
+            }
         }
+        for (String n : new String[]{"DCIM", "Download", "Pictures", "Movies", "Music", "Documents", "Podcasts", "Ringtones", "Alarms", "Notifications"})
+            new File(d, n).mkdirs();
+        sharedDir = d;
         return d;
+    }
+
+    private File sharedDir;
+
+    private static void copyTree(File from, File to) throws java.io.IOException {
+        if (from.isDirectory()) {
+            to.mkdirs();
+            File[] kids = from.listFiles();
+            if (kids != null) for (File k : kids) copyTree(k, new File(to, k.getName()));
+        } else {
+            try (java.io.InputStream in = new java.io.FileInputStream(from); java.io.OutputStream out = new java.io.FileOutputStream(to)) {
+                byte[] b = new byte[64 * 1024];
+                for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+            }
+        }
+    }
+
+    private static void deleteTree(File f) {
+        File[] kids = f.listFiles();
+        if (kids != null) for (File k : kids) deleteTree(k);
+        f.delete();
     }
 
     public File virtualRoot(String pkg) { return new File(root, "virtual/" + USER + "/" + pkg); }

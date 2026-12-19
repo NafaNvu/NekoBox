@@ -25,6 +25,7 @@ class StorageSettingsActivity : ThemedActivity() {
 
         col.label("NekoCore has its own phone storage, shared by all apps inside it. A file manager here opens it instead of the real phone storage:")
         col.label(BoxCore.get().sharedStorage().path, bold = true)
+        col.label("Location: " + nafa.nekolabs.nekocore.core.BoxCore.get().sharedStorage().path)
         col.label("Choose how much of the REAL phone storage this app can also see:")
         val group = RadioGroup(this)
         val modes = listOf(

@@ -123,6 +123,12 @@ impl PathMapper {
             }
         }
 
+        // Already inside NekoCore's shared storage (a guest handed back a path it was given): leave it alone,
+        // otherwise Android/data of the host would be mistaken for an app-specific dir and mapped again.
+        if !self.cfg.shared_sdcard.is_empty() && strip_prefix_dir(&path, &self.cfg.shared_sdcard).is_some() {
+            return None;
+        }
+
         // 1. Private app data (internal storage).
         for p in [format!("/data/data/{pkg}"), format!("/data/user/{u}/{pkg}")] {
             if let Some(rest) = strip_prefix_dir(&path, &p) {
@@ -226,6 +232,18 @@ mod tests {
         let h = shared_mapper(SharedMode::Hybrid);
         assert!(h.map("/sdcard/DCIM/a.jpg").is_none());
         assert_eq!(h.map("/sdcard/Foo/b").unwrap(), "/nb/storage/emulated/0/Foo/b");
+    }
+
+    #[test]
+    fn shared_storage_inside_android_data_is_not_mapped_twice() {
+        let mut cfg = shared_mapper(SharedMode::Isolated).cfg.clone();
+        cfg.shared_sdcard = "/storage/emulated/0/Android/data/h.p/storage/emulated/10".into();
+        let m = PathMapper::new(cfg);
+        assert!(m.map("/storage/emulated/0/Android/data/h.p/storage/emulated/10/DCIM/a.jpg").is_none());
+        assert_eq!(
+            m.map("/sdcard/DCIM/a.jpg").unwrap(),
+            "/storage/emulated/0/Android/data/h.p/storage/emulated/10/DCIM/a.jpg"
+        );
     }
 
     #[test]
