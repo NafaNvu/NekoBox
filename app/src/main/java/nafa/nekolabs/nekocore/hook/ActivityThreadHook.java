@@ -173,9 +173,17 @@ public final class ActivityThreadHook {
                 PackageInfo pi = GuestInstaller.packageInfo(a, app, 0);
                 Diag.e(TAG, app.pkg + ": guest providers to install = " + (pi == null || pi.providers == null ? -1 : pi.providers.length), null);
                 if (pi == null || pi.providers == null || pi.providers.length == 0) return;
-                List<ProviderInfo> list = new ArrayList<>(Arrays.asList(pi.providers));
                 Object at = Reflect.callStatic(Reflect.cls("android.app.ActivityThread"), "currentActivityThread", new Class<?>[0]);
-                Reflect.call(at, "installContentProviders", new Class<?>[]{Context.class, List.class}, a, list);
+                // One at a time: ActivityThread throws on the first provider it cannot instantiate (for example a class
+                // in a dex file the app loads later) and would skip every provider after it. Failed ones are retried
+                // on demand by ProviderHook.localHolder.
+                for (ProviderInfo p : pi.providers) {
+                    try {
+                        List<ProviderInfo> one = new ArrayList<>();
+                        one.add(p);
+                        Reflect.call(at, "installContentProviders", new Class<?>[]{Context.class, List.class}, a, one);
+                    } catch (Throwable t) { Diag.e(TAG, "provider " + p.name + " not installed yet: " + t, null); }
+                }
             } catch (Throwable t) { Diag.e(TAG, "installing guest providers failed", t); }
         }
 
