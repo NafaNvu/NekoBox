@@ -170,7 +170,7 @@ public final class ActivityThreadHook {
         /** The framework installs a process' ContentProviders before Application.onCreate; guests skipped that. */
         private void installProviders(Application a) {
             try {
-                PackageInfo pi = GuestInstaller.packageInfo(a, app, 0);
+                PackageInfo pi = GuestInstaller.packageInfo(a, app, android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS);
                 Diag.e(TAG, app.pkg + ": guest providers to install = " + (pi == null || pi.providers == null ? -1 : pi.providers.length), null);
                 if (pi == null || pi.providers == null || pi.providers.length == 0) return;
                 Object at = Reflect.callStatic(Reflect.cls("android.app.ActivityThread"), "currentActivityThread", new Class<?>[0]);

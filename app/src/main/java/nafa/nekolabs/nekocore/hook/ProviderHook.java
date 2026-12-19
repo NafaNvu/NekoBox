@@ -34,7 +34,7 @@ public final class ProviderHook {
             if (ap == null) { Diag.e(TAG, "no application yet for " + authority, null); return null; }
             List<ProviderInfo> all = guestProviders;
             if (all == null) {
-                PackageInfo pi = GuestInstaller.packageInfo(ap, app, 0);
+                PackageInfo pi = GuestInstaller.packageInfo(ap, app, android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS);
                 all = pi == null || pi.providers == null ? new ArrayList<>() : Arrays.asList(pi.providers);
                 guestProviders = all;
             }
@@ -43,7 +43,13 @@ public final class ProviderHook {
                 if (p.authority == null) continue;
                 for (String a : p.authority.split(";")) if (a.equals(authority)) hit = p;
             }
-            if (hit == null) { Diag.e(TAG, "authority not a guest provider: " + authority + " (guest has " + all.size() + ")", null); return null; }
+            if (hit == null) {
+                Diag.e(TAG, "authority not a guest provider: " + authority + " (guest has " + all.size() + ")", null);
+                // The app's own authority that its manifest does not declare (components switched on at run time by
+                // the real app). Never let it reach the phone's real copy of the app: answer with an empty provider.
+                if (authority.equals(app.pkg) || authority.startsWith(app.pkg + ".")) return stubHolder(ap, authority);
+                return null;
+            }
             Class<?>[] sig = {Context.class, String.class, int.class, boolean.class};
             Object local = Reflect.call(at, "acquireExistingProvider", sig, ap, authority, 0, true);
             if (local == null) {
@@ -59,6 +65,34 @@ public final class ProviderHook {
             Diag.e(TAG, "serving guest provider locally: " + authority, null);
             return holder;
         } catch (Throwable t) { Diag.log(TAG, "localHolder " + authority + ": " + t, null); return null; }
+    }
+
+    /** Provider that stores nothing and answers every call with "no data". */
+    static final class EmptyProvider extends android.content.ContentProvider {
+        @Override public boolean onCreate() { return true; }
+        @Override public android.database.Cursor query(android.net.Uri u, String[] p, String s, String[] a, String o) { return null; }
+        @Override public String getType(android.net.Uri u) { return null; }
+        @Override public android.net.Uri insert(android.net.Uri u, android.content.ContentValues v) { return null; }
+        @Override public int delete(android.net.Uri u, String s, String[] a) { return 0; }
+        @Override public int update(android.net.Uri u, android.content.ContentValues v, String s, String[] a) { return 0; }
+    }
+
+    private static Object stubHolder(Application ap, String authority) {
+        try {
+            ProviderInfo info = new ProviderInfo();
+            info.name = EmptyProvider.class.getName();
+            info.authority = authority;
+            info.exported = true;
+            info.packageName = ap.getPackageName();
+            info.applicationInfo = ap.getApplicationInfo();
+            EmptyProvider cp = new EmptyProvider();
+            cp.attachInfo(ap, info);
+            Object holder = Reflect.cls("android.app.ContentProviderHolder").getConstructor(ProviderInfo.class).newInstance(info);
+            Reflect.set(holder, "provider", cp.getIContentProvider());
+            Reflect.set(holder, "noReleaseNeeded", true);
+            Diag.e(TAG, "serving empty provider for " + authority, null);
+            return holder;
+        } catch (Throwable t) { Diag.e(TAG, "stubHolder " + authority + ": " + t, null); return null; }
     }
 
     /** Called on the result of IActivityManager.getContentProvider. */
