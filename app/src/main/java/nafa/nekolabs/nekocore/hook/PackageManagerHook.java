@@ -61,7 +61,7 @@ public final class PackageManagerHook {
                         return v == null ? 0 : v;
                     }
                     if (n.equals("getReceiverInfo") || n.equals("getServiceInfo") || n.equals("getProviderInfo")) {
-                        PackageInfo pi = GuestInstaller.packageInfo(host, app, 0);
+                        PackageInfo pi = GuestInstaller.packageInfo(host, app, flagsOf(args));
                         android.content.pm.ComponentInfo[] list = pi == null ? null
                                 : n.equals("getReceiverInfo") ? pi.receivers : n.equals("getServiceInfo") ? pi.services : pi.providers;
                         if (list != null) for (android.content.pm.ComponentInfo ci : list) if (ci.name.equals(cn.getClassName())) return ci;
@@ -78,7 +78,7 @@ public final class PackageManagerHook {
                     }
                 }
                 if ((n.equals("getPackageInfo") || n.equals("getApplicationInfo")) && app.pkg.equals(args[0])) {
-                    PackageInfo pi = GuestInstaller.packageInfo(host, app, 0);
+                    PackageInfo pi = GuestInstaller.packageInfo(host, app, flagsOf(args));
                     if (pi != null) return n.equals("getPackageInfo") ? pi : pi.applicationInfo;
                 }
                 if ((n.equals("getPackageInfo") || n.equals("getApplicationInfo")) && args[0] instanceof String
@@ -88,7 +88,7 @@ public final class PackageManagerHook {
                 }
                 if (n.equals("getActivityInfo") && args[0] instanceof ComponentName
                         && app.pkg.equals(((ComponentName) args[0]).getPackageName())) {
-                    PackageInfo pi = GuestInstaller.packageInfo(host, app, 0);
+                    PackageInfo pi = GuestInstaller.packageInfo(host, app, flagsOf(args));
                     if (pi != null && pi.activities != null) {
                         for (ActivityInfo ai : pi.activities) if (ai.name.equals(((ComponentName) args[0]).getClassName())) return ai;
                     }
@@ -99,6 +99,11 @@ public final class PackageManagerHook {
             if (res != null && n.equals("getPackageInstaller") && m.getReturnType().isInterface() && !Proxy.isProxyClass(res.getClass()))
                 return GuestInstallerHook.wrap(m.getReturnType(), res, host, app, hostPkg);
             return res;
+        }
+
+        /** The caller's PackageManager flags (GET_META_DATA, GET_SIGNATURES, ...): args[1] is an int, or a long on Android 13+. */
+        private static int flagsOf(Object[] args) {
+            return args != null && args.length > 1 && args[1] instanceof Number ? (int) ((Number) args[1]).longValue() : 0;
         }
 
         private PackageInfo microG(String pkg) {
