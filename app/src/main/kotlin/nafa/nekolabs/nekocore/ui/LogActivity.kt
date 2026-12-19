@@ -57,10 +57,10 @@ class LogActivity : ThemedActivity() {
             val out = try {
                 val p = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "time", "-t", "4000", m))
                 val lines = p.inputStream.bufferedReader().readLines()
-                    .filter { !it.contains("Unsafe;") && !it.contains("hiddenapi", true) }
+                    .filter { !it.contains("Unsafe;") && !it.contains("hiddenapi", true) && !it.contains("PackageParser") && !it.contains("LastMsysLogins") && !it.contains("/chatty") }
                 lines.takeLast(1500).joinToString("\n")
             } catch (t: Throwable) { "logcat failed: $t" }
-            runOnUiThread { if (mode == m) text.text = head + "[logcat $m]\n" + out }
+            runOnUiThread { if (mode == m) text.text = head + "[NekoCore log]\n" + Diag.read().takeLast(12000) + "\n[logcat $m]\n" + out }
         }.start()
     }
 }
