@@ -27,13 +27,40 @@ class SafActivity : ThemedActivity() {
             folders.forEach { f ->
                 col.button(if (f.isEmpty()) "NekoCore storage (top level)" else f) { saveTo(f, name.text.toString().trim().ifEmpty { "file" }) }
             }
+            col.label("Or save outside NekoCore")
+            col.button("Phone system storage...") {
+                val fileName = name.text.toString().trim().ifEmpty { "file" }
+                startActivityForResult(
+                    Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType(intent.getStringExtra("type") ?: "*/*").putExtra(Intent.EXTRA_TITLE, fileName), REAL
+                )
+            }
         } else {
             col.label("Apps will be able to read and write inside the folder you pick.")
             folders.forEach { f ->
                 col.button(if (f.isEmpty()) "Whole NekoCore storage" else f) { pickTree(f) }
             }
+            col.label("Or choose outside NekoCore")
+            col.button("Phone system storage...") { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REAL) }
         }
         col.button("Cancel") { setResult(RESULT_CANCELED); finish() }
+    }
+
+    /** Result of the phone's own (real) folder / save-as picker: hand it to the app that asked. */
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REAL) return
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) return // stay on this screen so another choice can be made
+        // The picked folder is granted to NekoCore itself; apps inside share its uid.
+        try {
+            contentResolver.takePersistableUriPermission(
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        } catch (_: Throwable) {}
+        setResult(RESULT_OK, Intent().setData(uri).addFlags(grant))
+        finish()
     }
 
     private fun docId(folder: String) = if (folder.isEmpty()) "root" else "root/$folder"
@@ -56,4 +83,6 @@ class SafActivity : ThemedActivity() {
             toast("Save failed: $t")
         }
     }
+
+    private companion object { const val REAL = 7001 }
 }
