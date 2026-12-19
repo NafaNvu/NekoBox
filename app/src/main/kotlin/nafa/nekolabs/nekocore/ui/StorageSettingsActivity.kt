@@ -25,7 +25,17 @@ class StorageSettingsActivity : ThemedActivity() {
 
         col.label("NekoCore has its own phone storage, shared by all apps inside it. A file manager here opens it instead of the real phone storage:")
         col.label(BoxCore.get().sharedStorage().path, bold = true)
-        col.label("Location: " + nafa.nekolabs.nekocore.core.BoxCore.get().sharedStorage().path)
+        col.label("Where apps keep their private data (all apps):", bold = true)
+        val core = BoxCore.get()
+        val dataGroup = RadioGroup(this)
+        dataGroup.addView(RadioButton(this).apply {
+            id = 201; text = "Private (default): hidden inside NekoCore, only visible with root"; isChecked = !core.dataVisible()
+        })
+        dataGroup.addView(RadioButton(this).apply {
+            id = 202; text = "Visible: in Android/data/$packageName/virtual, browsable with a file manager (no root needed)"; isChecked = core.dataVisible()
+        })
+        col.addView(dataGroup)
+        col.label("Visible mode may break apps that run code from their data folder, because that storage can be mounted no-exec. Data is moved when an app next starts.")
         col.label("Choose how much of the REAL phone storage this app can also see:")
         val group = RadioGroup(this)
         val modes = listOf(
@@ -53,6 +63,7 @@ class StorageSettingsActivity : ThemedActivity() {
             if (Build.VERSION.SDK_INT >= 30) startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
         }
         col.button("Save") {
+            core.setDataVisible(dataGroup.checkedRadioButtonId == 202)
             reg.update(pkg, "sharedMode", group.checkedRadioButtonId - 100)
             reg.setPassthrough(pkg, extra.text.lines().map { it.trim() }.filter { it.isNotEmpty() })
             toast("Saved. Restart the app inside the sandbox to apply.")

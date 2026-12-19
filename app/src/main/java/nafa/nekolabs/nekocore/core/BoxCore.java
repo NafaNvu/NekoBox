@@ -92,7 +92,43 @@ public final class BoxCore {
         f.delete();
     }
 
-    public File virtualRoot(String pkg) { return new File(root, "virtual/" + USER + "/" + pkg); }
+    // ---- where guests keep their private data ------------------------------------------------------
+    // Private (default): inside NekoCore's internal storage, invisible to file managers without root.
+    // Visible: Android/data/<pkg>/virtual/..., browsable with a file manager on a phone without root.
+
+    private File dataFlag() { return new File(root, "data_visible"); }
+
+    public boolean dataVisible() { return dataFlag().exists(); }
+
+    public void setDataVisible(boolean visible) {
+        if (visible) { try { dataFlag().createNewFile(); } catch (java.io.IOException ignored) {} }
+        else dataFlag().delete();
+    }
+
+    private File externalBase() {
+        try {
+            File ext = host.getExternalFilesDir(null);
+            File parent = ext == null ? null : ext.getParentFile();
+            if (parent != null && (parent.isDirectory() || parent.mkdirs())) return parent;
+        } catch (Throwable ignored) {}
+        return root;
+    }
+
+    public File virtualRoot(String pkg) {
+        return new File(dataVisible() ? externalBase() : root, "virtual/" + USER + "/" + pkg);
+    }
+
+    /** Moves a guest's data to wherever the current setting wants it (done by the host, before launch). */
+    public synchronized void migrateData(String pkg) {
+        File want = virtualRoot(pkg);
+        File other = new File(dataVisible() ? root : externalBase(), "virtual/" + USER + "/" + pkg);
+        if (want.equals(other) || !other.isDirectory()) return;
+        try {
+            copyTree(other, want);
+            deleteTree(other);
+            Diag.log("NEKO.Storage", pkg + ": data moved to " + want, null);
+        } catch (Throwable t) { Diag.log("NEKO.Storage", pkg + ": moving data failed: " + t, null); }
+    }
 
     public void launch(String pkg) throws Exception {
         GuestApp app = registry.get(pkg);
@@ -100,6 +136,7 @@ public final class BoxCore {
         String launcher = GuestInstaller.findLauncher(app.apk(), pkg);
         if (launcher == null) throw new IllegalStateException("no launcher activity in " + pkg);
 
+        migrateData(pkg);
         int s = registry.slotOf(pkg, SLOTS);
         String owner = registry.slotOwner(s);
         if (owner != null && !owner.equals(pkg)) killSlotProcess(s);

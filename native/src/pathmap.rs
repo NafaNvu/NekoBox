@@ -129,6 +129,12 @@ impl PathMapper {
             return None;
         }
 
+        // Paths inside a guest's own virtual root (its data may live under Android/data when the user
+        // chose "visible data") are already final.
+        if strip_prefix_dir(&path, vr).is_some() {
+            return None;
+        }
+
         // 1. Private app data (internal storage).
         for p in [format!("/data/data/{pkg}"), format!("/data/user/{u}/{pkg}")] {
             if let Some(rest) = strip_prefix_dir(&path, &p) {
