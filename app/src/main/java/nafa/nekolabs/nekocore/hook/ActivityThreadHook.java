@@ -200,7 +200,12 @@ public final class ActivityThreadHook {
                 if (app.pkg.equals(a.getPackageName())) Diag.e(TAG, app.pkg + " Application.onCreate crashed", e);
                 throw e;
             }
-            if (app.pkg.equals(a.getPackageName())) rescanNative();
+            if (app.pkg.equals(a.getPackageName())) { rescanNative(); GuestControl.install(); }
+        }
+
+        @Override public void callActivityOnResume(Activity a) {
+            super.callActivityOnResume(a);
+            if (app.pkg.equals(a.getPackageName())) GuestControl.onResume(a);
         }
 
         /**

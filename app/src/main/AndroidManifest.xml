@@ -116,6 +116,8 @@
             </intent-filter>
         </activity>
         <activity android:name="nafa.nekolabs.nekocore.ui.AddAppActivity" android:exported="false" />
+        <activity android:name="nafa.nekolabs.nekocore.ui.FloatingActivity" android:exported="false" />
+        <service android:name="nafa.nekolabs.nekocore.ui.AssistiveService" android:exported="false" />
         <activity android:name="nafa.nekolabs.nekocore.ui.StorageSettingsActivity" android:exported="false" />
         <activity android:name="nafa.nekolabs.nekocore.ui.FakeLocationActivity" android:exported="false" />
         <activity android:name="nafa.nekolabs.nekocore.ui.GmsManagerActivity" android:exported="false" />

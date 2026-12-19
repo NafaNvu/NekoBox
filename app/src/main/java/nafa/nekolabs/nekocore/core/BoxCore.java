@@ -96,6 +96,15 @@ public final class BoxCore {
     // Private (default): inside NekoCore's internal storage, invisible to file managers without root.
     // Visible: Android/data/<pkg>/virtual/..., browsable with a file manager on a phone without root.
 
+    // ---- simple on/off switches shared with guest processes (same uid, same files dir) -------------
+
+    public boolean flag(String name) { return new File(root, "flag_" + name).exists(); }
+
+    public void setFlag(String name, boolean on) {
+        File f = new File(root, "flag_" + name);
+        if (on) { try { f.createNewFile(); } catch (java.io.IOException ignored) {} } else f.delete();
+    }
+
     private File dataFlag() { return new File(root, "data_visible"); }
 
     public boolean dataVisible() { return dataFlag().exists(); }
@@ -145,7 +154,30 @@ public final class BoxCore {
         Intent target = new Intent(Intent.ACTION_MAIN)
                 .addCategory(Intent.CATEGORY_LAUNCHER)
                 .setClassName(pkg, launcher);
-        host.startActivity(ProxyActivity.wrap(host.getPackageName(), s, pkg, target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        Intent go = ProxyActivity.wrap(host.getPackageName(), s, pkg, target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        android.os.Bundle opts = flag("floating") ? floatingOptions() : null;
+        if (flag("assistive")) {
+            try {
+                if (android.provider.Settings.canDrawOverlays(host)) {
+                    Intent svc = new Intent().setClassName(host, "nafa.nekolabs.nekocore.ui.AssistiveService");
+                    if (android.os.Build.VERSION.SDK_INT >= 26) host.startForegroundService(svc); else host.startService(svc);
+                }
+            } catch (Throwable t) { Diag.log("BoxCore", "assistive start failed: " + t, null); }
+        }
+        host.startActivity(go, opts);
+    }
+
+    /** Ask for a freeform (floating) window. Only honoured when the phone has freeform windows enabled. */
+    private android.os.Bundle floatingOptions() {
+        try {
+            android.util.DisplayMetrics dm = host.getResources().getDisplayMetrics();
+            int w = dm.widthPixels * 82 / 100, h = dm.heightPixels * 62 / 100;
+            int l = (dm.widthPixels - w) / 2, t = dm.heightPixels * 12 / 100;
+            android.app.ActivityOptions o = android.app.ActivityOptions.makeBasic();
+            o.setLaunchBounds(new android.graphics.Rect(l, t, l + w, t + h));
+            try { o.getClass().getMethod("setLaunchWindowingMode", int.class).invoke(o, 5); } catch (Throwable ignored) {}
+            return o.toBundle();
+        } catch (Throwable t) { return null; }
     }
 
     public void stop(String pkg) {

@@ -118,6 +118,7 @@ class MainActivity : ThemedActivity() {
         dockItem(R.drawable.ic_add, "Add app", AddAppActivity::class.java)
         dockItem(R.drawable.ic_shield, "microG", GmsManagerActivity::class.java)
         dockItem(R.drawable.ic_puzzle, "Xposed", XposedActivity::class.java)
+        dockItem(R.drawable.ic_pin, "Floating", FloatingActivity::class.java)
         dockItem(R.drawable.ic_palette, "Look", AppearanceActivity::class.java)
         dockItem(R.drawable.ic_doc, "Log", LogActivity::class.java)
         root.addView(dock, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
