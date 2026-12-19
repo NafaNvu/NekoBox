@@ -69,6 +69,10 @@ public final class ActivityManagerHook {
                     }
                 }
             }
+            if (m.getName().equals("getContentProvider") && a != null && a.length > 2 && a[2] instanceof String) {
+                Object local = ProviderHook.localHolder((String) a[2], GuestBroadcasts.app());
+                if (local != null) { ProviderHook.wrapHolder(local, guest, host); return local; }
+            }
             Object res = Spoof.invokeReal(real, m, a);
             GuestBroadcasts.after(m.getName(), a, res);
             if (res instanceof java.util.List && m.getName().equals("getRunningAppProcesses")) {
