@@ -31,7 +31,7 @@ public final class ProviderHook {
         try {
             Object at = Reflect.callStatic(Reflect.cls("android.app.ActivityThread"), "currentActivityThread", new Class<?>[0]);
             Application ap = (Application) Reflect.call(at, "getApplication", new Class<?>[0]);
-            if (ap == null) return null;
+            if (ap == null) { Diag.e(TAG, "no application yet for " + authority, null); return null; }
             List<ProviderInfo> all = guestProviders;
             if (all == null) {
                 PackageInfo pi = GuestInstaller.packageInfo(ap, app, 0);
@@ -43,7 +43,7 @@ public final class ProviderHook {
                 if (p.authority == null) continue;
                 for (String a : p.authority.split(";")) if (a.equals(authority)) hit = p;
             }
-            if (hit == null) return null;
+            if (hit == null) { Diag.e(TAG, "authority not a guest provider: " + authority + " (guest has " + all.size() + ")", null); return null; }
             Class<?>[] sig = {Context.class, String.class, int.class, boolean.class};
             Object local = Reflect.call(at, "acquireExistingProvider", sig, ap, authority, 0, true);
             if (local == null) {
@@ -56,7 +56,7 @@ public final class ProviderHook {
             Object holder = Reflect.cls("android.app.ContentProviderHolder").getConstructor(ProviderInfo.class).newInstance(hit);
             Reflect.set(holder, "provider", local);
             Reflect.set(holder, "noReleaseNeeded", true);
-            Diag.log(TAG, "serving guest provider locally: " + authority, null);
+            Diag.e(TAG, "serving guest provider locally: " + authority, null);
             return holder;
         } catch (Throwable t) { Diag.log(TAG, "localHolder " + authority + ": " + t, null); return null; }
     }

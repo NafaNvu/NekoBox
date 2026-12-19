@@ -171,6 +171,7 @@ public final class ActivityThreadHook {
         private void installProviders(Application a) {
             try {
                 PackageInfo pi = GuestInstaller.packageInfo(a, app, 0);
+                Diag.e(TAG, app.pkg + ": guest providers to install = " + (pi == null || pi.providers == null ? -1 : pi.providers.length), null);
                 if (pi == null || pi.providers == null || pi.providers.length == 0) return;
                 List<ProviderInfo> list = new ArrayList<>(Arrays.asList(pi.providers));
                 Object at = Reflect.callStatic(Reflect.cls("android.app.ActivityThread"), "currentActivityThread", new Class<?>[0]);
